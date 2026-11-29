@@ -19,7 +19,8 @@ export const isOn = () => !!(cfg && cfg.url && cfg.code);
 export const config = () => cfg;
 export const pending = () => Object.keys(outbox).length;
 export const notifyOn = () => !!LS.get('notify');
-export const lastUrl = () => LS.get('lastUrl') || '';
+export const DEFAULT_URL = 'https://amanah-sync.aethlaecoclean.workers.dev';
+export const lastUrl = () => LS.get('lastUrl') || DEFAULT_URL;
 const saveCfg = () => LS.set('cfg', cfg);
 const saveOutbox = () => LS.set('outbox', outbox);
 
@@ -138,7 +139,8 @@ export function syncNow() {
 
 // ---------- setup ----------
 function cleanUrl(url) {
-  url = String(url || '').trim().replace(/\/+$/, '');
+  url = String(url || '').trim().replace(/\/+$/, '') || DEFAULT_URL;
+  if (!/^[a-z]+:\/\//i.test(url)) url = 'https://' + url;
   if (!/^https:\/\/[^\s]+$/.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) throw new Error('The server address must start with https://');
   return url;
 }
