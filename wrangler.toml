@@ -1,0 +1,22 @@
+# Lets Cloudflare deploy the sync server even when the build's root directory is "/".
+# The same settings live in worker/wrangler.toml (used when root directory = worker).
+name = "amanah-sync"
+main = "worker/src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "VAULT"
+class_name = "Vault"
+
+[[durable_objects.bindings]]
+name = "PUSH"
+class_name = "PushHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Vault", "PushHub"]
+
+[triggers]
+crons = ["*/15 * * * *"]
