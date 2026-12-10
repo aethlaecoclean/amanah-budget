@@ -117,6 +117,19 @@ How it works:
 
 ## Quick tour
 
+**Home & Amanah assistant (new in 2.0):** The Home tab greets you, shows the date in both calendars, and works out what's **safe to spend today**. A ring compares how much you've spent with how much of the pay period has gone. Below that are insights picked for you. Tap **✦** anywhere to chat with **Amanah**, which works fully offline. For example:
+- *"spent $42 at Coles"* or *"$6 coffee yesterday"* logs spending.
+- *"got paid 2800"* logs income.
+- *"how much on fuel this month?"* or *"left in groceries?"* answers from your budget.
+- *"can I afford $120 shoes?"* checks the category, and offers to move money in if it's short.
+- *"move $50 from clothing to eating out"* rebalances your plan.
+- *"remind me to pay rego $850 on 15 Jan"* sets a reminder.
+- *"when is Zakat due?"*, *"upcoming bills"*, *"how am I doing?"*, *"net worth"* and *"debt-free date"* give quick overviews.
+
+**Streaks & badges:** Check in daily, either by logging a transaction or tapping *All logged*, to build a streak. You earn badges for milestones like your first zero-based budget, a $1,000 emergency fund, or paying your Zakat in full.
+
+**Reminders:** *Settings → Reminders* has a daily check-in, a weekly review, a "plan next budget" nudge and an optional Jumu'ah Sadaqah reminder. These arrive as notifications when sync is on, or you can add them to your Calendar.
+
 **Budget:** Pick Monthly, Fortnightly or Weekly. Type a *Planned* amount for each category, and the **Left to Budget** banner updates live. When it reaches $0.00, every dollar has a job. **Copy previous** brings forward last period's plan. Tap a category name to rename it, move it, delete it, or turn on:
 - **Sinking fund / rollover:** unspent money carries into the next period. Set a *starting balance* for money you'd already saved before using the app.
 - **Zakatable asset:** counts the fund's balance in your Zakat calculation.

@@ -7,8 +7,9 @@ import {
 import * as CSV from './csv.js';
 import * as Charts from './charts.js';
 import * as Sync from './sync.js';
+import * as Engage from './engage.js';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '2.0.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -20,7 +21,7 @@ const PERIODS_PER_YEAR = { monthly: 12, fortnightly: 26, weekly: 52 };
 const S = {
   settings: {}, groups: [], categories: [], budgets: new Map(), transactions: [],
   accounts: [], rules: [], zakatPayments: [], goals: [], snapshots: [], schedules: [], debts: [],
-  tab: 'budget', anchor: today(),
+  tab: 'home', anchor: today(),
   filters: { q: '', cat: '', type: '', from: '', to: '' }
 };
 let catMap = new Map(), groupMap = new Map();
@@ -285,7 +286,8 @@ function openModal(html, { wide = false, onMount } = {}) {
   return m;
 }
 function closeModal() {
-  const root = $('#modal-root'); root.classList.remove('open'); root.innerHTML = ''; document.body.style.overflow = '';
+  const root = $('#modal-root'); const was = root.classList.contains('open'); root.classList.remove('open'); root.innerHTML = ''; document.body.style.overflow = '';
+  if (was) HOOKS.onModalClosed.forEach((f) => f());
 }
 const modalHead = (title) => `<div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Close">✕</button></div>`;
 
@@ -311,13 +313,16 @@ function applyTheme() {
 // Render dispatcher
 // ====================================================================
 const VIEWS = {};
+const HOOKS = { reminders: [], ics: [], afterRender: [], onTxSaved: [], settingsCards: [], onModalClosed: [], afterBoot: [], pendingRender: false };
 function render() {
   const fn = VIEWS[S.tab] || VIEWS.budget;
   const y = window.scrollY;
   $('#view').innerHTML = fn();
   VIEWS[S.tab + 'Mount']?.();
   $$('.tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
-  $('#fab').classList.toggle('hidden', !['budget', 'transactions'].includes(S.tab));
+  $('#fab').classList.toggle('hidden', !['home', 'budget', 'transactions'].includes(S.tab));
+  if (!render._keepScroll) { const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  HOOKS.afterRender.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
   if (render._keepScroll) window.scrollTo(0, y);
   render._keepScroll = false;
 }
@@ -698,6 +703,7 @@ function txModal(tx, preset = {}, onSaved = null) {
         } else tx.splits = [{ categoryId: $('#t-cat', m).value, amount: total }];
         await saveRec('transactions', tx);
         if (onSaved) await onSaved(tx);
+        if (isNew) HOOKS.onTxSaved.forEach((f) => f(tx));
         closeModal(); toast(isNew ? 'Transaction added' : 'Saved'); rerender(); snapshot();
       };
       $('#t-del', m) && ($('#t-del', m).onclick = async () => {
@@ -1210,6 +1216,7 @@ VIEWS.settings = () => {
   <h2 style="margin-bottom:10px">Settings</h2>
   ${secure ? '' : `<div class="notice">⚠️ Offline mode and "install" need a secure connection (HTTPS or localhost). The app works here, but it won't load without your computer running. See README → "Full offline on your phone".</div>`}
   ${syncCardHtml()}
+  ${HOOKS.settingsCards.map((f) => f()).join('')}
   <div class="card">
     <div class="card-head"><h3>Appearance</h3></div>
     <div class="seg full">${['light', 'dark', 'system'].map((t) => `<button data-act="theme" data-v="${t}" class="${st.theme === t ? 'active' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
@@ -1382,8 +1389,8 @@ const INPUTS = {
 // ====================================================================
 // v1.1 — Bills & recurring, Calendar export, Debt planner, Encrypted backup
 // ====================================================================
-const FREQS = { weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
-const PER_MONTH = { weekly: 52 / 12, fortnightly: 26 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 };
+const FREQS = { once: 'One-off', weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
+const PER_MONTH = { once: 0, weekly: 52 / 12, fortnightly: 26 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 };
 
 function occurrence(s, n) {
   switch (s.freq) {
@@ -1391,11 +1398,12 @@ function occurrence(s, n) {
     case 'fortnightly': return addDays(s.startDate, 14 * n);
     case 'quarterly': return addMonths(s.startDate, 3 * n);
     case 'yearly': return addMonths(s.startDate, 12 * n);
+    case 'once': return n === 0 ? s.startDate : '9999-12-31';
     default: return addMonths(s.startDate, n);
   }
 }
 const nextDue = (s) => occurrence(s, s.count || 0);
-const isEnded = (s) => !!s.endDate && nextDue(s) > s.endDate;
+const isEnded = (s) => (s.freq === 'once' && (s.count || 0) >= 1) || (!!s.endDate && nextDue(s) > s.endDate);
 
 function schedTx(s, date, amount = s.amount) {
   return { id: uid(), date, type: s.type, amount, merchant: s.name, notes: s.notes || '', splits: [{ categoryId: s.categoryId, amount }], scheduleId: s.id, created: Date.now() };
@@ -1559,12 +1567,12 @@ function buildICS() {
   for (const s of S.schedules) {
     if (!s.active || isEnded(s)) continue;
     const start = nextDue(s); const day = +start.slice(8);
-    let rule = { weekly: 'FREQ=WEEKLY', fortnightly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', quarterly: 'FREQ=MONTHLY;INTERVAL=3', yearly: 'FREQ=YEARLY' }[s.freq];
+    let rule = { once: '', weekly: 'FREQ=WEEKLY', fortnightly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', quarterly: 'FREQ=MONTHLY;INTERVAL=3', yearly: 'FREQ=YEARLY' }[s.freq];
     if ((s.freq === 'monthly' || s.freq === 'quarterly') && day > 28) rule += ';BYMONTHDAY=-1';
-    if (s.endDate) rule += `;UNTIL=${d(s.endDate)}`;
+    if (s.endDate && rule) rule += `;UNTIL=${d(s.endDate)}`;
     const title = `${s.type === 'income' ? '💰' : '🧾'} ${s.name} – ${money(s.amount)}`;
     L.push('BEGIN:VEVENT', `UID:sched-${s.id}@amanah-budget`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(start)}`, `DTEND;VALUE=DATE:${d(addDays(start, 1))}`,
-      `RRULE:${rule}`, `SUMMARY:${esc2(title)}`, `DESCRIPTION:${esc2(`${catName(s.categoryId)} · open Amanah Budget to mark it ${s.type === 'income' ? 'received' : 'paid'}`)}`,
+      ...(rule ? [`RRULE:${rule}`] : []), `SUMMARY:${esc2(title)}`, `DESCRIPTION:${esc2(`${catName(s.categoryId)} · open Amanah Budget to mark it ${s.type === 'income' ? 'received' : 'paid'}`)}`,
       'TRANSP:TRANSPARENT', ...alarm(+s.remindDays || 0, title), 'END:VEVENT');
   }
   const h = hawlInfo();
@@ -1575,17 +1583,18 @@ function buildICS() {
       `SUMMARY:${esc2(title)}`, `DESCRIPTION:${esc2(`Hawl started ${fmtDate(h.start)}. ${hijri(h.due)}.`)}`, 'TRANSP:TRANSPARENT',
       ...alarm(7, title), ...alarm(0, title), 'END:VEVENT');
   }
+  for (const f of HOOKS.ics) L.push(...f(stamp));
   L.push('END:VCALENDAR');
   return L.join('\r\n');
 }
 
 function exportICS() {
-  const count = S.schedules.filter((s) => s.active && !isEnded(s)).length + (S.settings.hawlStart ? 1 : 0);
-  if (!count) return toast('Add bills or set your Hawl date first');
   const ics = buildICS();
+  const count = (ics.match(/BEGIN:VEVENT/g) || []).length;
+  if (!count) return toast('Add bills, reminders or your Hawl date first');
   const file = new File([ics], 'amanah-reminders.ics', { type: 'text/calendar' });
   openModal(`${modalHead('Add reminders to Calendar')}
-    <p style="margin-top:0">${count} reminder${count === 1 ? '' : 's'} ready: your bills and recurring items${S.settings.hawlStart ? ', plus your Zakat due date' : ''}. Your phone's Calendar will alert you, even with no internet.</p>
+    <p style="margin-top:0">${count} reminder${count === 1 ? '' : 's'} ready: your bills, check-in reminders${S.settings.hawlStart ? ' and your Zakat due date' : ''}. Your phone's Calendar will alert you, even with no internet.</p>
     <div class="stack">
       <button class="btn block" id="ics-dl">📅 Open in Calendar</button>
       ${navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="btn block ghost" id="ics-share">Share file…</button>' : ''}
@@ -1834,6 +1843,7 @@ function buildReminders() {
       out.push({ id: `z-${h.due}-${before}`, at, title: `🌙 Zakat due ${when(before)}`, body: names && o.due ? `≈ ${money(o.due)} · your Hawl completes ${fmtDate(h.due)}` : 'Your Hawl is completing — open Amanah Budget' });
     }
   }
+  for (const f of HOOKS.reminders) out.push(...f(now));
   return out.sort((a, b) => a.at - b.at).slice(0, 400);
 }
 async function uploadRemindersNow(force) {
@@ -1909,6 +1919,8 @@ function bindGlobal() {
     S.settings.theme = curDark ? 'light' : 'dark'; await saveSettings(); applyTheme(); if (S.tab === 'settings') rerender();
   };
   $('#fab').onclick = () => txModal(null);
+  $('#askBtn').onclick = () => Engage.openAssistant();
+  $('#reportsBtn').onclick = () => go('reports');
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => S.settings.theme === 'system' && applyTheme());
 }
@@ -1931,8 +1943,10 @@ async function main() {
     status: (st, msg) => { S.syncStatus = { s: st, msg }; const el = $('#sync-status'); if (el) el.innerHTML = syncStatusHtml(); },
     afterSync: () => uploadRemindersNow(false)
   });
+  Engage.install();
   const posted = await processSchedules();
   render();
+  HOOKS.afterBoot.forEach((f) => f());
   const autoSync = () => { if (Sync.isOn() && navigator.onLine !== false) Sync.syncNow().catch(() => {}); };
   autoSync();
   window.addEventListener('online', autoSync);
@@ -1953,3 +1967,10 @@ main();
 
 // Expose for debugging in the console
 window.__amanah = { S, Sync, buildReminders, periodFor, zakatCalc, fundBalance, simulateDebts, buildICS, encryptBackup, decryptBackup };
+
+export {
+  S, VIEWS, ACTIONS, CHANGES, HOOKS, catMap, periodFor, planned, setPlanned, sumsInRange, catState, budgetTotals,
+  isIncomeCat, catName, fundBalance, zakatCalc, zakatOwed, hawlInfo, goalStats, simulateDebts, debtCurrent,
+  dueSoon, nextDue, remindersHtml, saveRec, delRec, saveSettings, toast, openModal, closeModal, modalHead, txModal,
+  paymentModal, go, rerender, matchRule, switchHtml, uploadRemindersNow, shiftPeriod, exportICS
+};

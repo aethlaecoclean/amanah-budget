@@ -1,6 +1,6 @@
 // Amanah Budget service worker — caches the app shell so it runs fully offline.
 // Bump CACHE when you change any file so phones pick up the new version.
-const CACHE = 'amanah-v1.2.1';
+const CACHE = 'amanah-v2.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   './js/csv.js',
   './js/charts.js',
   './js/sync.js',
+  './js/engage.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
