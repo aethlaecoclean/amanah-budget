@@ -13,6 +13,7 @@ import { icon } from './icons.js';
 import { num, reduceMotion } from './motion.js';
 import { flowHtml, mountFlow, pulse } from './flow.js';
 import { trips, tripCost, tripPace } from './trips.js';
+import { featuresHtml, rank, reply, startPriorities, install as installFeatures } from './features.js';
 
 // ====================================================================
 // Small helpers
@@ -99,8 +100,8 @@ export function insights() {
     if (c.rollover) continue;
     const s = catState(c, p, sums); if (s.pl <= 0) continue;
     const used = s.actual / s.pl; const daysLeft = sts.daysLeft;
-    if (s.remaining < 0) { add({ id: `catover-${p.key}-${c.id}`, icon: 'alert', tone: 'bad', title: `${c.name} is over by ${money(-s.remaining)}`, text: 'Move money in from another category to cover it.', actions: [['Ask Qist', 'ask', `move ${(-s.remaining / 100).toFixed(2)} to ${c.name}`]] }); warned++; }
-    else if (used >= 0.85 && elapsed < 0.75 && s.remaining > 0) { add({ id: `catpace-${p.key}-${c.id}`, icon: 'warn', tone: 'warn', title: `${c.name}: ${Math.round(used * 100)}% used`, text: `${money(s.remaining)} left with ${daysLeft} day${daysLeft === 1 ? '' : 's'} to go — about ${money(Math.floor(s.remaining / daysLeft))} a day.` }); warned++; }
+    if (s.remaining < 0) { add({ id: `catover-${p.key}-${c.id}`, about: c.name, icon: 'alert', tone: 'bad', title: `${c.name} is over by ${money(-s.remaining)}`, text: 'Move money in from another category to cover it.', actions: [['Ask Qist', 'ask', `move ${(-s.remaining / 100).toFixed(2)} to ${c.name}`]] }); warned++; }
+    else if (used >= 0.85 && elapsed < 0.75 && s.remaining > 0) { add({ id: `catpace-${p.key}-${c.id}`, about: c.name, icon: 'warn', tone: 'warn', title: `${c.name}: ${Math.round(used * 100)}% used`, text: `${money(s.remaining)} left with ${daysLeft} day${daysLeft === 1 ? '' : 's'} to go — about ${money(Math.floor(s.remaining / daysLeft))} a day.` }); warned++; }
     if (warned >= 3) break;
   }
   if (!warned && sts.pl > 0 && elapsed > 0.25) {
@@ -114,12 +115,12 @@ export function insights() {
   for (const c of expenseCats()) {
     const cur = (sums.get(c.id)?.spent || 0); if (cur < 5000) continue;
     const avg = hist.reduce((a, m) => a + (m.get(c.id)?.spent || 0), 0) / 3;
-    if (avg > 0 && cur > avg * 1.4) { add({ id: `unusual-${p.key}-${c.id}`, icon: 'up', tone: 'warn', title: `${c.name} is up ${pct(cur - avg, avg)}%`, text: `${money(cur)} so far vs a usual ${money(Math.round(avg))}.` }); break; }
+    if (avg > 0 && cur > avg * 1.4) { add({ id: `unusual-${p.key}-${c.id}`, about: c.name, icon: 'up', tone: 'warn', title: `${c.name} is up ${pct(cur - avg, avg)}%`, text: `${money(cur)} so far vs a usual ${money(Math.round(avg))}.` }); break; }
   }
 
   // Subscriptions hiding in transactions
   for (const sub of detectSubscriptions()) {
-    add({ id: `sub-${sub.key}`, icon: 'repeat', tone: 'info', title: `Looks like a monthly bill: ${sub.last.merchant}`, text: `About ${money(sub.amount)} every month. Track it as a bill to get reminders.`, actions: [['Add as bill', 'add-sub', sub.key]] });
+    add({ id: `sub-${sub.key}`, icon: 'repeat', tone: 'info', title: `Looks like a monthly bill: ${sub.last.merchant}`, text: `About ${money(sub.amount)} every month. Track it as a bill to get reminders.`, actions: [['Add as bill', 'add-sub', sub.key], ['Not a bill', 'not-a-bill', sub.key]] });
   }
 
   // Uncategorised
@@ -133,15 +134,12 @@ export function insights() {
   const o = zakatOwed();
   if (h.start && h.daysLeft <= 0 && o.remaining > 0) add({ id: `zrem-${h.cycle}`, icon: 'giving', tone: 'warn', title: `${money(o.remaining)} Zakat still to pay`, text: `Your Hawl completed on ${fmtDate(h.due)}.`, actions: [['Record payment', 'add-payment-z']] });
 
-  // Trips
-  if (!trips().length) add({ id: 'trip-intro', icon: 'mosque', tone: 'info', title: 'Planning Umrah or Hajj?', text: 'Work out the full cost and save towards it each payday.', actions: [['Start a trip budget', 'go-goals']] });
-
   // Goals
   for (const g of S.goals) {
     const gs = goalStats(g); if (!gs.cat || gs.remaining <= 0 || gs.days <= 0) continue;
     const plannedNow = planned(p, gs.cat.id) * ({ monthly: 1, fortnightly: 26 / 12, weekly: 52 / 12 }[p.type]);
-    if (plannedNow + 100 < gs.perMonth) add({ id: `goal-${g.id}-${p.key}`, icon: 'home', tone: 'warn', title: `${g.name} needs ${money(gs.perMonth)}/month`, text: `You're putting in about ${money(Math.round(plannedNow))}/month — at this rate you'll miss ${fmtDate(g.targetDate, { month: 'short', year: 'numeric' })}.`, actions: [['Adjust', 'go-goals']] });
-    else if (gs.pct >= 50 && gs.pct < 100) add({ id: `goalhalf-${g.id}`, icon: 'goals', tone: 'good', title: `${g.name} is ${Math.round(gs.pct)}% there`, text: `${money(gs.current)} saved of ${money(g.target)}. Keep going!` });
+    if (plannedNow + 100 < gs.perMonth) add({ id: `goal-${g.id}-${p.key}`, about: g.trip ? 'trip' : g.name, icon: 'home', tone: 'warn', title: `${g.name} needs ${money(gs.perMonth)}/month`, text: `You're putting in about ${money(Math.round(plannedNow))}/month — at this rate you'll miss ${fmtDate(g.targetDate, { month: 'short', year: 'numeric' })}.`, actions: [['Adjust', 'go-goals']] });
+    else if (gs.pct >= 50 && gs.pct < 100) add({ id: `goalhalf-${g.id}`, about: g.trip ? 'trip' : g.name, icon: 'goals', tone: 'good', title: `${g.name} is ${Math.round(gs.pct)}% there`, text: `${money(gs.current)} saved of ${money(g.target)}. Keep going!` });
   }
 
   // Plan next period near the end
@@ -155,13 +153,19 @@ export function insights() {
   if (dow === 5) add({ id: `jumuah-${today()}`, icon: 'mosque', tone: 'good', title: "Jumu'ah Mubarak", text: 'Friday is a blessed day for Sadaqah — even a small amount counts.', actions: [['Log Sadaqah', 'add-payment-s']] });
   if (hijriMonth(today()) === 9) add({ id: `ramadan-${today().slice(0, 4)}`, icon: 'zakat', tone: 'good', title: 'Ramadan Mubarak', text: 'Many pay Zakat in Ramadan. Check what you owe and log your Sadaqah as you give.', actions: [['Open Zakat', 'go-zakat']] });
 
-  const dismissed = st.dismissed || {};
-  return out.filter((i) => !dismissed[i.id]);
+  // Only a bill the user said isn't one stays hidden. Every other card leaves when it no longer applies.
+  const dismissed = st.dismissed || {}; const order = (i) => (i.tone === 'bad' ? -1 : rank(topic(i)));
+  return out.filter((i) => !(i.id.startsWith('sub-') && dismissed[i.id])).sort((a, b) => order(a) - order(b));
+}
+// Which feature a card belongs to, so cards follow the user's priorities.
+function topic({ id, about = '' }) {
+  if (/^(nisab|hawlstart|zrem|ramadan|jumuah)/.test(id)) return 'zakat';
+  if (id.startsWith('sub-')) return 'bills';
+  return /umrah|hajj|^trip$/i.test(about) ? 'trip' : /grocer/i.test(about) ? 'groceries' : /emergency/i.test(about) ? 'emergency' : /house|home|deposit/i.test(about) ? 'house' : '';
 }
 
 function insightCard(i) {
   return `<div class="insight ${i.tone}" data-iid="${esc(i.id)}">
-    <button class="insight-x" data-act="dismiss-insight" data-id="${esc(i.id)}" aria-label="Dismiss">${icon('close', 16)}</button>
     <div class="insight-icon">${icon(i.icon, 20)}</div>
     <b>${esc(i.title)}</b><p>${esc(i.text)}</p>
     ${(i.actions || []).map(([label, act, arg]) => `<button class="btn sm soft" data-act="${act}" ${arg ? `data-arg="${esc(arg)}"` : ''}>${esc(label)}</button>`).join('')}
@@ -290,6 +294,8 @@ function homeHtml() {
   <div class="chips">
     ${['How am I doing?', 'Can I afford $80 dinner?', 'Upcoming bills', 'When is Zakat due?', 'Left in groceries?'].map((q) => `<button class="chip" data-act="ask" data-arg="${esc(q)}">${esc(q)}</button>`).join('')}
   </div>
+
+  ${featuresHtml()}
 
   ${ins.length ? `<div class="for-you"><h2 class="section-title">For you</h2><div class="insights">${ins.map(insightCard).join('')}</div></div>` : ''}
 
@@ -712,6 +718,7 @@ const HELP = `Here's what I can do — all offline, on your phone:<div class="a-
   ${kv('🤔 Decide', '“can I afford $120 shoes?”')}
   ${kv('🔀 Rebalance', '“move $50 from clothing to eating out”')}
   ${kv('⏰ Remind', '“remind me to pay rego $850 on 15 Jan”')}
+  ${kv('🎯 Arrange', '“set my priorities”, “I want to be debt free”')}
   ${kv('🌙 Zakat', '“when is Zakat due?”, “how much Zakat do I owe?”')}
   ${kv('📊 Overview', '“how am I doing?”, “biggest expenses this month”, “upcoming bills”, “net worth”, “debt-free date”')}
 </div>`;
@@ -724,6 +731,7 @@ async function respond(input) {
   if (/^(thanks|thank you|jazak|jzk|shukran|cheers)/.test(t)) return 'Wa iyyakum! Happy to help 🤍';
   if (/^(help|what can you do|\?|commands)/.test(t)) return HELP;
   if (/^undo\b/.test(t)) return undoLast();
+  const guided = reply(text, t); if (guided !== undefined) return guided;
   if (/\bremind me\b/.test(t)) return intentRemind(text, t);
   if (/^move\b|\bmove \$?\d/.test(t)) return intentMove(text, t);
   if (/\b(can i afford|afford|is it ok to spend|should i buy)\b/.test(t)) return intentAfford(text, t);
@@ -757,13 +765,13 @@ async function ask(q) {
   box.appendChild(typing); box.scrollTop = box.scrollHeight;
   await new Promise((r) => setTimeout(r, reduceMotion() ? 0 : 380 + Math.random() * 250));
   let html; try { html = await respond(q); } catch (e) { console.error(e); html = 'Sorry, something went wrong working that out.'; }
-  pushMsg('bot', html || '…'); renderMsgs();
+  if (html !== null) pushMsg('bot', html || '…'); renderMsgs();
 }
 
 function openAssistant(prefill = '') {
   if (!chat.msgs.length) {
     const n = getName();
-    pushMsg('bot', `Assalamu alaikum${n ? `, ${esc(n)}` : ''}! I'm <b>Qist</b>, your budget helper. Tell me what you spend, or ask me anything about your money. I work completely offline — nothing you type leaves your phone.${chips(['How am I doing?', 'spent $12 on coffee', 'Can I afford $80 dinner?', 'Upcoming bills', 'When is Zakat due?', 'help'])}`);
+    pushMsg('bot', `Assalamu alaikum${n ? `, ${esc(n)}` : ''}! I'm <b>Qist</b>, your budget helper. Tell me what you spend, or ask me anything about your money. I work completely offline — nothing you type leaves your phone.${chips(['How am I doing?', 'spent $12 on coffee', 'Can I afford $80 dinner?', 'Upcoming bills', 'When is Zakat due?', 'Set my priorities', 'help'])}`);
   }
   openModal(`<div class="a-head"><div class="a-title"><span class="a-logo">${icon('spark', 18)}</span><div><b>Qist</b><small>Offline budget assistant</small></div></div><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
     <div id="a-msgs" class="a-msgs" aria-live="polite"></div>
@@ -809,7 +817,7 @@ function nameModal(first) {
           if (pay > 0 && sal) await setPlanned(nowPeriod(), sal.id, pay);
           await saveSettings();
         }
-        closeModal(); rerender(); if (first) { confetti(); setTimeout(() => openAssistant(), 700); }
+        closeModal(); rerender(); if (first) { confetti(); setTimeout(startPriorities, 700); }
       };
     }
   });
@@ -819,7 +827,7 @@ function nameModal(first) {
 // Install into the app
 // ====================================================================
 export function install() {
-  VIEWS.home = homeHtml;
+  VIEWS.home = homeHtml; installFeatures();
   VIEWS.reports && (VIEWS.reportsAlias = VIEWS.reports);
   HOOKS.reminders.push(extraReminders);
   HOOKS.ics.push(extraICS);
@@ -842,7 +850,7 @@ export function install() {
     'set-name': () => nameModal(false),
     badges: badgesModal,
     checkin: (el) => { if (!checkIn()) toast('Already checked in today ✓'); rerender(); if (el.dataset.arg === 'none') toast('A no-spend day — nice!'); },
-    'dismiss-insight': async (el) => { S.settings.dismissed = { ...(S.settings.dismissed || {}), [el.dataset.id]: today() }; await saveSettings(); const card = el.closest('.insight'); card.classList.add('gone'); setTimeout(rerender, 250); },
+    'not-a-bill': async (el) => { S.settings.dismissed = { ...(S.settings.dismissed || {}), [`sub-${el.dataset.arg}`]: today() }; await saveSettings(); el.closest('.insight').classList.add('gone'); setTimeout(rerender, 250); },
     'start-hawl': async () => { await startHawl(); rerender(); },
     'add-payment-z': () => paymentModal(null, 'zakat'),
     'add-payment-s': () => paymentModal(null, 'sadaqah'),
@@ -865,4 +873,4 @@ async function startHawl() {
   return `Hawl started today ✓ Zakat will be due on <b>${fmtDate(addDays(today(), 354))}</b> (≈ ${esc(hijri(addDays(today(), 354)))}).`;
 }
 
-export { openAssistant, ask };
+export { openAssistant, ask, pushMsg, renderMsgs, btn, kv, buzz, chat, extractAmount, rerenderSoft };

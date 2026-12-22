@@ -95,7 +95,7 @@ Browsers can delete stored data if you clear site data, uninstall the app, or (o
 
 ## 6. Updating the app
 
-If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.2.1`). Then open the app twice on each device: once to download the new version, and once to use it.
+If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.3.1`). Then open the app twice on each device: once to download the new version, and once to use it.
 
 ---
 
@@ -134,13 +134,14 @@ How it works:
 
 **Renamed in 3.0:** Amanah Budget is now Qist Budget. Your data, backups, sync code and sync server all carry over, so the repository, the `amanah-sync` server name and the storage names stay as they were. Old backup files still restore. An icon already on your home screen may keep the old name; don't delete it just to refresh the name without making a backup first, because on iPhone removing the app removes its data.
 
-**Home & Qist assistant (new in 2.0):** The Home tab greets you, shows the date in both calendars, and works out what's **safe to spend today**. A bar compares how much you've spent with how much of the pay period has gone, and the share flow shows your income dividing into the shares you planned, filling as you spend or set money aside. Below that are insights picked for you. Tap **✦** anywhere to chat with **Qist**, which works fully offline. For example:
+**Home & Qist assistant (new in 2.0):** The Home tab greets you, shows the date in both calendars, and works out what's **safe to spend today**. A bar compares how much you've spent with how much of the pay period has gone, and the share flow shows your income dividing into the shares you planned, filling as you spend or set money aside. **Your priorities** keeps every main feature on Home: debt, house, Umrah & Hajj, groceries, emergency fund, Zakat and bills. They can't be closed. Tap *Arrange* and Qist asks what matters most, then puts them in that order on Home and in Goals. Below that are insights picked for you, which leave by themselves once they no longer apply. Tap **✦** anywhere to chat with **Qist**, which works fully offline. For example:
 - *"spent $42 at Coles"* or *"$6 coffee yesterday"* logs spending.
 - *"got paid 2800"* logs income.
 - *"how much on fuel this month?"* or *"left in groceries?"* answers from your budget.
 - *"can I afford $120 shoes?"* checks the category, and offers to move money in if it's short.
 - *"move $50 from clothing to eating out"* rebalances your plan.
 - *"remind me to pay rego $850 on 15 Jan"* sets a reminder.
+- *"set my priorities"* rearranges your features, and *"I want to be debt free"* sets up a debt snowball.
 - *"when is Zakat due?"*, *"upcoming bills"*, *"how am I doing?"*, *"net worth"* and *"debt-free date"* give quick overviews.
 
 **Streaks & badges:** Check in daily, either by logging a transaction or tapping *All logged*, to build a streak. You earn badges for milestones like your first zero-based budget, a $1,000 emergency fund, or paying your Zakat in full.

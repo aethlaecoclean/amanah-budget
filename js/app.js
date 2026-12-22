@@ -10,10 +10,11 @@ import * as Sync from './sync.js';
 import * as Auth from './auth.js';
 import * as Engage from './engage.js';
 import * as Trips from './trips.js';
+import { rank } from './features.js';
 import { icon } from './icons.js';
 import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -1120,7 +1121,7 @@ const goalsHtml = () => `
   <div class="row between" style="margin-bottom:10px"><h2>Savings goals</h2><button class="btn sm soft" data-act="add-goal">+ New goal</button></div>
   <div class="goals">${S.goals.filter((g) => !g.trip).map((g) => {
     const s = goalStats(g);
-    return `<div class="card goal"><div class="vessel" aria-hidden="true"><div class="liquid" style="--lv:${s.pct.toFixed(1)}%"><svg viewBox="0 0 160 12" preserveAspectRatio="none"><path d="M0 6Q20 0 40 6T80 6T120 6T160 6V12H0Z"/></svg></div><b>${Math.round(s.pct)}%</b></div><div class="goal-body">
+    return `<div class="card goal" data-goal="${g.id}"><div class="vessel" aria-hidden="true"><div class="liquid" style="--lv:${s.pct.toFixed(1)}%"><svg viewBox="0 0 160 12" preserveAspectRatio="none"><path d="M0 6Q20 0 40 6T80 6T120 6T160 6V12H0Z"/></svg></div><b>${Math.round(s.pct)}%</b></div><div class="goal-body">
       <div class="card-head"><h3>${esc(g.name)}</h3><button class="icon-btn" data-act="edit-goal" data-id="${g.id}" aria-label="Edit goal">${icon('edit', 18)}</button></div>
       <div class="g-amt">${num(`goal-${g.id}`, s.current)}</div>
       <div class="row between wrap muted" style="font-size:.85rem"><span>of ${money(g.target)} · ${money(s.remaining)} to go</span><span>${g.targetDate ? 'by ' + fmtDate(g.targetDate) : 'no date'}</span></div>
@@ -1137,7 +1138,12 @@ const goalsHtml = () => `
       <p class="hint">${s.cat ? `Linked to the <b>${esc(s.cat.name)}</b> sinking fund — progress updates as you budget into it.` : 'Manual balance — edit the goal to update it, or link it to a sinking fund.'}</p>
     </div></div>`;
   }).join('') || '<div class="card"><p class="empty">No goals yet. Add one — like a $40,000–$80,000 house deposit.</p></div>'}</div>`;
-VIEWS.goals = () => Trips.tripsHtml() + goalsHtml() + `<div class="debts">${debtHtml()}</div>`;
+// Sections follow the user's priorities; without any, they keep this order.
+VIEWS.goals = () => [
+  [rank('trip'), () => `<section class="goal-sec trip-sec">${Trips.tripsHtml()}</section>`],
+  [Math.min(rank('house'), rank('emergency')), () => `<section class="goal-sec savings">${goalsHtml()}</section>`],
+  [rank('debt'), () => `<section class="goal-sec debts">${debtHtml()}</section>`]
+].sort((a, b) => a[0] - b[0]).map(([, html]) => html()).join('');
 
 function goalCalc(el) {
   const g = S.goals.find((x) => x.id === el.dataset.id); const s = goalStats(g);
@@ -1697,7 +1703,7 @@ function debtHtml() {
   const plan = simulateDebts(strategy, extra);
   const base = extra ? simulateDebts(strategy, 0) : null;
   return `
-  <div class="row between" style="margin:22px 0 10px"><h2>Debt payoff</h2><button class="btn sm soft" data-act="add-debt">+ Add debt</button></div>
+  <div class="row between" style="margin-bottom:10px"><h2>Debt payoff</h2><button class="btn sm soft" data-act="add-debt">+ Add debt</button></div>
   <div class="card">
     ${S.debts.length ? S.debts.map((d) => `<button class="pay-item" data-act="edit-debt" data-id="${d.id}">
       <span><b>${esc(d.name)}</b><small>Min ${money(d.minPayment)}/mo · ${d.rate ? d.rate + '% p.a.' : 'interest-free'}${d.categoryId ? ' · tracks ' + esc(catName(d.categoryId)) : ''}</small></span>
