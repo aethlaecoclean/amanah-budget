@@ -1,6 +1,6 @@
 # Qist Budget
 
-*Qist* (قسط) means a fair share. This is a zero-based budgeting app with Zakat & Sadaqah tracking. It runs entirely on your own devices: no accounts, no cloud, no fees, no external libraries. Your data is stored in your browser's IndexedDB and never leaves the device.
+*Qist* (قسط) means a fair share. This is a zero-based budgeting app with Zakat & Sadaqah tracking. Anyone can sign up for free with Google or an emailed code, and nothing opens until they do. After that it runs on your own device, online or offline, with no fees and no external libraries. Your budget is stored in your browser's IndexedDB. It only leaves the device if you turn on sync, which encrypts it first.
 
 ## What's inside
 
@@ -18,7 +18,8 @@ amanah-budget/
 ├── js/trips.js       Umrah & Hajj trip budgets
 ├── js/utils.js       Money, dates, Hijri conversion
 ├── js/sync.js        Encrypted sync + notifications
-├── worker/           Optional Cloudflare sync & push server
+├── js/auth.js        Sign-up screen, sign-in and accounts
+├── worker/           Cloudflare server: accounts, sync & push
 └── icons/            App icons
 ```
 
@@ -94,7 +95,20 @@ Browsers can delete stored data if you clear site data, uninstall the app, or (o
 
 ## 6. Updating the app
 
-If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.0.2`). Then open the app twice on each device: once to download the new version, and once to use it.
+If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.2.1`). Then open the app twice on each device: once to download the new version, and once to use it.
+
+---
+
+## Accounts & sign-in
+
+- **Sign up** with *Continue with Google*, or type your email and enter the 6-digit code you're sent. The same email is the same account either way.
+- **Existing budgets are kept.** The first account to sign in on a device takes over the budget already saved there. A different account on the same device gets its own separate budget and can't open the first one in the app.
+- **Offline still works.** You need the internet once to sign in. After that the app opens offline, and stays signed in as long as it goes online at least once every 90 days.
+- **An account does not move your budget between devices.** For that, use sync below. The sync code is still needed, because the server can't read your budget.
+- **What sign-in protects:** it controls who can open the app and use the sync server. It doesn't encrypt what's saved on the device itself, so keep a screen lock on your phone.
+- Sign out, sign out everywhere and delete your account are under **Settings → Your account**.
+
+Sign-in is switched on by the server's `SIGN_IN` setting: see **[worker/README.md](worker/README.md)**. Until then the app opens without it.
 
 ---
 

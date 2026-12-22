@@ -4,15 +4,16 @@
 import * as DB from './db.js';
 
 const te = new TextEncoder(), td = new TextDecoder();
+let prefix = 'amanah-sync-'; // gains the account's scope when it isn't the original budget on this device
 const LS = {
-  get: (k) => { try { return JSON.parse(localStorage.getItem('amanah-sync-' + k)); } catch (e) { return null; } },
-  set: (k, v) => { try { localStorage.setItem('amanah-sync-' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+  get: (k) => { try { return JSON.parse(localStorage.getItem(prefix + k)); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(prefix + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
 };
 const b64u = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = (str) => { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; const bin = atob(str); const o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; };
 
-let cfg = LS.get('cfg');            // { url, code, seq, last, deviceId }
-let outbox = LS.get('outbox') || {}; // "store|id" -> change counter
+let cfg = null;                     // loaded by init() once we know whose budget this is: { url, code, seq, last, deviceId }
+let outbox = {};                    // "store|id" -> change counter
 let keys = null, timer = null, running = null, hooks = {};
 
 export const isOn = () => !!(cfg && cfg.url && cfg.code);
@@ -24,8 +25,10 @@ export const lastUrl = () => LS.get('lastUrl') || DEFAULT_URL;
 const saveCfg = () => LS.set('cfg', cfg);
 const saveOutbox = () => LS.set('outbox', outbox);
 
-export function init(h) {
+export function init(h, scope = '') {
   hooks = h;
+  if (scope) prefix = `amanah-sync${scope}-`;
+  cfg = LS.get('cfg'); outbox = LS.get('outbox') || {};
   DB.setOnChange((store, ids) => {
     if (!isOn()) return;
     for (const id of ids) { const e = `${store}|${id}`; outbox[e] = (outbox[e] || 0) + 1; }
@@ -66,10 +69,11 @@ async function open(blob, k = keys) {
 
 async function api(method, path, body, url = cfg.url, token = keys.token) {
   const res = await fetch(url + path, {
-    method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    method, headers: { Authorization: 'Bearer ' + token, ...hooks.headers?.(url), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.code === 'signin') hooks.signIn?.();
   if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
   return data;
 }
@@ -225,6 +229,7 @@ export async function disableNotifications() {
 
 export async function testNotification() { await ensureKeys(); return api('POST', '/v1/push/test', {}); }
 
+export const resendReminders = () => LS.set('remsig', null);
 export async function uploadReminders(list) {
   const sig = JSON.stringify(list);
   if (LS.get('remsig') === sig && LS.get('remday') === new Date().toDateString()) return false;

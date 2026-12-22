@@ -14,9 +14,25 @@ class_name = "Vault"
 name = "PUSH"
 class_name = "PushHub"
 
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Vault", "PushHub"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Accounts"]
+
+# Where Google may send people back to after signing in (comma-separated, exact addresses).
+# Keys and passwords are NOT kept here: add those in Cloudflare as type "Secret" (see worker/README.md).
+[vars]
+# Which ways to sign in are switched on: "google,email", just one of them, or "off".
+# Anything but "off" locks the app until people sign in.
+SIGN_IN = "off"
+APP_URLS = "https://aethlaecoclean.github.io/amanah-budget/"
 
 [triggers]
 crons = ["*/15 * * * *"]
@@ -30,3 +46,7 @@ class_name = "Vault"
 [[previews.durable_objects.bindings]]
 name = "PUSH"
 class_name = "PushHub"
+
+[[previews.durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Only this app's own scripts may run. If you edit the inline script below, update its sha256 here (the browser console prints the new one). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FCborla0lfdCQBfQo4mpfaJg1JY5xkT4mMkCVGU3vaY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6f2">
   <meta name="mobile-web-app-capable" content="yes">
@@ -24,7 +26,7 @@
     } catch (e) {}
   </script>
 </head>
-<body>
+<body class="locked">
   <header class="topbar">
     <div class="brand">
       <img src="icons/icon.svg" alt="" width="32" height="32">

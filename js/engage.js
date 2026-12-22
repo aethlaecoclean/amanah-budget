@@ -1,5 +1,6 @@
 // Qist Budget v2 — Home, insights, streaks & badges, reminders, and the offline assistant.
 // Everything here runs on the device. Nothing typed into the assistant leaves the phone.
+import { scope } from './auth.js';
 import {
   S, VIEWS, ACTIONS, CHANGES, HOOKS, catMap, periodFor, planned, setPlanned, sumsInRange, catState, budgetTotals,
   isIncomeCat, catName, fundBalance, zakatCalc, zakatOwed, hawlInfo, goalStats, simulateDebts, debtCurrent,
@@ -16,9 +17,9 @@ import { trips, tripCost, tripPace } from './trips.js';
 // ====================================================================
 // Small helpers
 // ====================================================================
-const NAME_KEY = 'amanah-name';
-const getName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } };
-const setName = (n) => { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* ignore */ } };
+const NAME_KEY = () => 'amanah-name' + scope();
+const getName = () => { try { return localStorage.getItem(NAME_KEY()) || ''; } catch (e) { return ''; } };
+const setName = (n) => { try { localStorage.setItem(NAME_KEY(), n); } catch (e) { /* ignore */ } };
 const buzz = (ms = 12) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* ignore */ } };
 const nowPeriod = () => periodFor(S.settings.periodType, today());
 const expenseCats = () => S.categories.filter((c) => !isIncomeCat(c));

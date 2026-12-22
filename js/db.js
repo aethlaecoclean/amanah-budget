@@ -16,9 +16,10 @@ export const setOnChange = (fn) => { onChange = fn; };
 export const keyOf = (name, value) => value[KEY_PATHS[name] || 'id'];
 const notify = (name, keys, deleted, opts) => { if (onChange && !(opts && opts.silent)) onChange(name, keys, deleted); };
 
-export function openDB() {
+// scope is '' for the original budget on this device; other accounts get a database of their own.
+export function openDB(scope = '') {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open(DB_NAME + scope, DB_VERSION);
     req.onupgradeneeded = () => {
       const d = req.result;
       for (const s of STORES) {
@@ -29,6 +30,9 @@ export function openDB() {
     req.onerror = () => reject(req.error);
   });
 }
+
+// True when this browser already holds a budget from before sign-in existed.
+export const exists = async () => { try { return (await indexedDB.databases()).some((d) => d.name === DB_NAME); } catch (e) { return false; } };
 
 const wrap = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
 const store = (name, mode) => db.transaction(name, mode).objectStore(name);
