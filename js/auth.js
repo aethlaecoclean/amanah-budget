@@ -132,7 +132,8 @@ function signInScreen(methods, note) {
           <label class="field"><span>Your name</span><input id="g-name" type="text" autocomplete="given-name" maxlength="60"></label>
           <label class="field"><span>Email</span><input id="g-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required></label>
           <button class="btn block" id="g-send">Email me a code</button></form>` : ''}
-        <p class="hint">${icon('lock', 14)} We keep only your email. Your budget stays on this device unless you turn on encrypted sync.</p>`));
+        <p class="hint">${icon('lock', 14)} We keep only your email. Your budget stays on this device unless you turn on encrypted sync.</p>
+        <p class="gate-links"><a href="about.html">About</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></p>`));
       if (methods.google) $('#g-google').onclick = async (e) => { busy(e.currentTarget, 'Opening Google…'); try { await startGoogle(); } catch (x) { start('Google sign-in needs a secure (https) connection.'); } };
       if (methods.email) $('#g-form').onsubmit = async (e) => {
         e.preventDefault(); problem('');

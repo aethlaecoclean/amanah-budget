@@ -1308,7 +1308,7 @@ VIEWS.settings = () => {
     <button class="btn danger block" data-act="reset-all">Erase all data &amp; start fresh</button>
   </div>
   </div>
-  <p class="disclaimer" style="text-align:center">Qist Budget v${APP_VERSION} · works offline · no tracking, no fees.</p>`;
+  <p class="disclaimer" style="text-align:center">Qist Budget v${APP_VERSION} · works offline · no tracking, no fees.<br><a href="about.html">About</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>`;
 };
 VIEWS.settingsMount = async () => {
   const el = $('#persist-status'); if (!el || !navigator.storage?.persisted) return;

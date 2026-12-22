@@ -39,12 +39,21 @@ Add keys in Cloudflare under **Workers & Pages → amanah-sync → Settings → 
 
 ### Continue with Google (free)
 1. At **console.cloud.google.com**, create a project called *Qist Budget*.
-2. Open **Google Auth Platform**, fill in the app name and your email, and choose **External**. Then publish it (**Audience → Publish app**), otherwise only test users can sign in. The app only asks for the email address, so Google's app review isn't required.
-3. Under **Clients**, create a client of type **Web application** with this authorised redirect URI, using your Worker's address:
+2. Open **Google Auth Platform**, enter the app name and your email, and choose **External**.
+3. On **Branding**, fill in every field below and save. Google hides the publish button until this page is complete. The three pages must be live first, so merge and deploy the app before this step.
+   - App name: `Qist Budget`
+   - User support email and developer contact: your own email. People signing in can see the support email.
+   - App logo: leave empty. Adding one means Google has to review the app.
+   - Application home page: `https://aethlaecoclean.github.io/amanah-budget/about.html`
+   - Privacy policy link: `https://aethlaecoclean.github.io/amanah-budget/privacy.html`
+   - Terms of service link: `https://aethlaecoclean.github.io/amanah-budget/terms.html`
+   - Authorised domains: `aethlaecoclean.github.io` and `aethlaecoclean.workers.dev`
+4. On **Audience**, choose **Publish app**. Until then only test users can sign in. The app only asks for the email address, so Google's app review isn't required, though Google may show the web address instead of the app's name.
+5. Under **Clients**, create a client of type **Web application** with this authorised redirect URI, using your Worker's address:
    `https://amanah-sync.aethlaecoclean.workers.dev/v1/auth/google/callback`
-4. Add two secrets: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+6. Add two secrets: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
-If the app moves to a new address, change `APP_URLS` in both `wrangler.toml` files.
+If you change what the app or server stores, update `privacy.html` to match. If the app moves to a new address, change `APP_URLS` in both `wrangler.toml` files.
 
 ### Limits built in
 A code works once, for 10 minutes, on the device that asked for it, with 5 tries. Each address gets 5 codes an hour, each internet connection 20 an hour, and the server sends 280 a day at most, so it can't go over Brevo's free allowance. To switch sign-in off again, delete the secrets.

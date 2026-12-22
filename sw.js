@@ -4,6 +4,9 @@ const CACHE = 'qist-v3.1.0';
 const ASSETS = [
   './',
   './index.html',
+  './about.html',
+  './privacy.html',
+  './terms.html',
   './manifest.json',
   './css/styles.css',
   './js/app.js',
@@ -13,6 +16,7 @@ const ASSETS = [
   './js/charts.js',
   './js/sync.js',
   './js/auth.js',
+  './js/page.js',
   './js/engage.js',
   './js/icons.js',
   './js/motion.js',
