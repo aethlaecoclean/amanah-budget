@@ -513,3 +513,21 @@ tr.dup td { opacity: .55; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 @media (forced-colors: active) { .bar > span, .rk-b i, .pva-track i, .shares i, .pace-bar i, .liquid, .ind { forced-color-adjust: none; } }
+
+/* ---------- Sign-in ---------- */
+body.locked .top-actions, body.locked .tabbar, body.locked .fab { display: none; }
+body.locked { padding-bottom: 24px; }
+.gate { min-height: calc(100vh - 110px); min-height: calc(100dvh - 110px); display: grid; place-items: center; padding: 12px 0; }
+.gate-card { width: 100%; max-width: 420px; background: var(--surface); border-radius: 26px; padding: 28px 24px; }
+.gate-card h1 { font-size: 1.75rem; font-weight: 750; font-stretch: 116%; letter-spacing: -.02em; text-wrap: balance; }
+.gate-card > p:not(.hint) { color: var(--muted); margin: 10px 0 20px; } .gate-card p b { color: var(--text); overflow-wrap: anywhere; }
+.gate-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .88rem; margin: 16px 0; }
+.gate-or::before, .gate-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.gate-card input[type=email] {
+  width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); min-height: 46px; outline: none; font-size: 16px;
+}
+.gate-card input[type=email]:focus { border-color: var(--primary); }
+.gate-card input.gate-code { font-size: 1.7rem; font-weight: 700; letter-spacing: .32em; text-align: center; font-variant-numeric: tabular-nums; min-height: 62px; }
+.gate-card .hint { margin-top: 16px; }
+.gate-alt { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-top: 8px; }
+@media (min-width: 1000px) { body.locked { padding-left: 0; } body.locked .brand { color: var(--text); } body.locked .brand small { color: var(--muted); } }

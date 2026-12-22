@@ -7,11 +7,12 @@ import {
 import * as CSV from './csv.js';
 import * as Charts from './charts.js';
 import * as Sync from './sync.js';
+import * as Auth from './auth.js';
 import * as Engage from './engage.js';
 import { icon } from './icons.js';
 import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '3.0.1';
+const APP_VERSION = '3.1.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -1264,6 +1265,7 @@ VIEWS.settings = () => {
   <h2 style="margin-bottom:10px">Settings</h2>
   ${secure ? '' : `<div class="notice">⚠️ Offline mode and "install" need a secure connection (HTTPS or localhost). The app works here, but it won't load without your computer running. See README → "Full offline on your phone".</div>`}
   <div class="settings-cols">
+  ${Auth.cardHtml()}
   ${syncCardHtml()}
   ${HOOKS.settingsCards.map((f) => f()).join('')}
   <div class="card">
@@ -1306,7 +1308,7 @@ VIEWS.settings = () => {
     <button class="btn danger block" data-act="reset-all">Erase all data &amp; start fresh</button>
   </div>
   </div>
-  <p class="disclaimer" style="text-align:center">Qist Budget v${APP_VERSION} · 100% offline · no accounts, no tracking, no fees.</p>`;
+  <p class="disclaimer" style="text-align:center">Qist Budget v${APP_VERSION} · works offline · no tracking, no fees.</p>`;
 };
 VIEWS.settingsMount = async () => {
   const el = $('#persist-status'); if (!el || !navigator.storage?.persisted) return;
@@ -1898,7 +1900,7 @@ function buildReminders() {
 }
 async function uploadRemindersNow(force) {
   if (!Sync.isOn() || !S.settings.notify) return;
-  try { if (force) localStorage.removeItem('amanah-sync-remsig'); await Sync.uploadReminders(buildReminders()); } catch (e) { /* retried on next sync */ }
+  try { if (force) Sync.resendReminders(); await Sync.uploadReminders(buildReminders()); } catch (e) { /* retried on next sync */ }
 }
 
 function showCodeModal(code, first) {
@@ -1911,7 +1913,28 @@ function showCodeModal(code, first) {
   });
 }
 
+// Reminders are tied to this account's sync code, so they must stop when the account leaves the device.
+const quietDevice = async () => { if (Sync.isOn() && Sync.notifyOn()) await Sync.disableNotifications(); };
 Object.assign(ACTIONS, {
+  'auth-out': async (el) => {
+    const waiting = Sync.isOn() ? Sync.pending() : 0;
+    if (!confirm(`Sign out on this device? Your budget stays saved here for when you sign back in.${waiting ? ` ${waiting} change${waiting === 1 ? '' : 's'} will sync then.` : ''}`)) return;
+    el.disabled = true; await quietDevice(); await Auth.signOut(false);
+  },
+  'auth-out-all': async (el) => {
+    if (!confirm('Sign out on every device, including this one?')) return;
+    el.disabled = true;
+    try { await quietDevice(); await Auth.signOut(true); } catch (e) { el.disabled = false; alert(e.message); }
+  },
+  'auth-delete': async (el) => {
+    if (!confirm('Delete your account and erase the budget on this device? This can\'t be undone. Export a backup first if you might need it.')) return;
+    if (prompt('Type DELETE to confirm') !== 'DELETE') return;
+    el.disabled = true;
+    try {
+      await quietDevice(); await Auth.deleteAccount();
+      Sync.disconnect(); await DB.replaceAll({}); Auth.forget();
+    } catch (e) { el.disabled = false; alert(e.message); }
+  },
   'sync-create': async (el) => {
     const url = $('#sync-url').value; const code = Sync.newCode();
     el.disabled = true; el.textContent = 'Connecting…';
@@ -1980,8 +2003,10 @@ function bindGlobal() {
 // Boot
 // ====================================================================
 async function main() {
+  registerServiceWorker(); // before sign-in, so updates and offline use don't depend on it
+  await Auth.gate(DB.exists);
   try {
-    await DB.openDB();
+    await DB.openDB(Auth.scope());
     await loadAll();
   } catch (e) {
     $('#view').innerHTML = `<div class="card"><h3>Storage unavailable</h3><p>This browser blocked local storage (private browsing mode can do this). ${esc(e.message || e)}</p></div>`;
@@ -1992,8 +2017,9 @@ async function main() {
   Sync.init({
     reload: async () => { await loadAll(); applyTheme(); await processSchedules(); safeRerender(); },
     status: (st, msg) => { S.syncStatus = { s: st, msg }; const el = $('#sync-status'); if (el) el.innerHTML = syncStatusHtml(); },
-    afterSync: () => uploadRemindersNow(false)
-  });
+    afterSync: () => uploadRemindersNow(false),
+    headers: Auth.headersFor, signIn: Auth.expired
+  }, Auth.scope());
   Engage.install();
   const posted = await processSchedules();
   render();
@@ -2010,6 +2036,8 @@ async function main() {
   });
   snapshot();
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+}
+function registerServiceWorker() {
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
   }

@@ -5,20 +5,12 @@
 // Reminder notifications are the one exception: their short title/body text is stored so the
 // server can send them on time (you can switch names/amounts off in the app).
 
+import { b64u, unb64u, json, CORS } from './util.js';
+import { Accounts, authOn, methods } from './auth.js';
+export { Accounts };
+
 const enc = new TextEncoder();
 
-export const b64u = (buf) => {
-  const b = new Uint8Array(buf); let s = '';
-  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-export const unb64u = (str) => {
-  str = String(str).replace(/-/g, '+').replace(/_/g, '/');
-  while (str.length % 4) str += '=';
-  const bin = atob(str); const o = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i);
-  return o;
-};
 const concat = (...arrs) => {
   const o = new Uint8Array(arrs.reduce((s, a) => s + a.length, 0)); let off = 0;
   for (const a of arrs) { o.set(a, off); off += a.length; }
@@ -33,18 +25,27 @@ async function sha256hex(s) {
   return [...h].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization,Content-Type',
-  'Access-Control-Max-Age': '86400'
-};
-const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
-
 // The app sends a token derived from the sync code; the vault is named by its hash.
 async function vaultFor(req) {
   const m = (req.headers.get('Authorization') || '').match(/^Bearer ([A-Za-z0-9_-]{40,64})$/);
   return m ? sha256hex('amanah-vault:' + m[1]) : null;
+}
+const accounts = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'));
+
+// Accounts live at /v1/auth/…; everything but the address of the person asking is passed straight on.
+async function auth(req, env, url, path) {
+  if (path === '/v1/auth/config') return json({ required: authOn(env), methods: methods(env) });
+  const to = new URL('https://accounts/' + path.slice(9) + url.search);
+  to.searchParams.set('callback', url.origin + '/v1/auth/google/callback');
+  return accounts(env).fetch(new Request(to, {
+    method: req.method, redirect: 'manual', body: req.method === 'POST' ? await req.text() : undefined,
+    headers: { 'Content-Type': 'application/json', 'X-Qist-Session': req.headers.get('X-Qist-Session') || '', 'X-Client-IP': req.headers.get('CF-Connecting-IP') || '' }
+  }));
+}
+async function signedIn(req, env) {
+  if (!authOn(env)) return true; // sign-in isn't set up on this server
+  const r = await accounts(env).fetch('https://accounts/check', { headers: { 'X-Qist-Session': req.headers.get('X-Qist-Session') || '' } });
+  return r.status === 204;
 }
 const hub = (env) => env.PUSH.get(env.PUSH.idFromName('global'));
 
@@ -58,8 +59,10 @@ export default {
       if (o && o !== env.ALLOWED_ORIGIN) return json({ error: 'origin not allowed' }, 403);
     }
     try {
-      if (path === '/') return json({ ok: true, service: 'amanah-sync', version: 1 });
+      if (path === '/') return json({ ok: true, service: 'amanah-sync', version: 2 });
+      if (path.startsWith('/v1/auth/')) return await auth(req, env, url, path);
       if (path === '/v1/push/key') return await hub(env).fetch('https://hub/key');
+      if (!(await signedIn(req, env))) return json({ error: 'Please sign in again.', code: 'signin' }, 401);
       const vault = await vaultFor(req);
       if (!vault) return json({ error: 'unauthorized' }, 401);
       if ((path === '/v1/sync/push' && req.method === 'POST') || (path === '/v1/sync/pull' && req.method === 'GET')) {

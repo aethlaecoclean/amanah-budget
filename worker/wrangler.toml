@@ -13,16 +13,28 @@ class_name = "Vault"
 name = "PUSH"
 class_name = "PushHub"
 
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Vault", "PushHub"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Accounts"]
+
+# Where Google may send people back to after signing in (comma-separated, exact addresses).
+# Keys and passwords are NOT kept here: add those in Cloudflare as type "Secret" (see worker/README.md).
+[vars]
+APP_URLS = "https://aethlaecoclean.github.io/amanah-budget/"
 
 # Check for due reminders every 15 minutes
 [triggers]
 crons = ["*/15 * * * *"]
 
-# Optional: only accept requests from your app's address
-# [vars]
+# Optional: only accept requests from your app's address (goes under [vars] above)
 # ALLOWED_ORIGIN = "https://aethlaecoclean.github.io"
 
 # Pull request builds deploy a separate preview copy of this server. It gets its own empty
@@ -34,3 +46,7 @@ class_name = "Vault"
 [[previews.durable_objects.bindings]]
 name = "PUSH"
 class_name = "PushHub"
+
+[[previews.durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
