@@ -1,6 +1,6 @@
 // Qist Budget service worker — caches the app shell so it runs fully offline.
 // Bump CACHE when you change any file so phones pick up the new version.
-const CACHE = 'qist-v3.0.1';
+const CACHE = 'qist-v3.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './js/icons.js',
   './js/motion.js',
   './js/flow.js',
+  './js/trips.js',
   './fonts/archivo-latin.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',
