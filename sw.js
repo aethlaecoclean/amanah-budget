@@ -21,6 +21,7 @@ const ASSETS = [
   './js/icons.js',
   './js/motion.js',
   './js/flow.js',
+  './js/trips.js',
   './fonts/archivo-latin.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',

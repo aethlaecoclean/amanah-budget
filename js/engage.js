@@ -12,6 +12,7 @@ import * as CSV from './csv.js';
 import { icon } from './icons.js';
 import { num, reduceMotion } from './motion.js';
 import { flowHtml, mountFlow, pulse } from './flow.js';
+import { trips, tripCost, tripPace } from './trips.js';
 
 // ====================================================================
 // Small helpers
@@ -131,6 +132,9 @@ export function insights() {
   else if (z.above && !h.start) add({ id: `hawlstart-${today().slice(0, 7)}`, icon: 'zakat', tone: 'good', title: 'Your wealth has reached the Nisab', text: `Net zakatable wealth is ${money(z.net)}. Start your Hawl today to know exactly when Zakat is due.`, actions: [['Start Hawl today', 'start-hawl']] });
   const o = zakatOwed();
   if (h.start && h.daysLeft <= 0 && o.remaining > 0) add({ id: `zrem-${h.cycle}`, icon: 'giving', tone: 'warn', title: `${money(o.remaining)} Zakat still to pay`, text: `Your Hawl completed on ${fmtDate(h.due)}.`, actions: [['Record payment', 'add-payment-z']] });
+
+  // Trips
+  if (!trips().length) add({ id: 'trip-intro', icon: 'mosque', tone: 'info', title: 'Planning Umrah or Hajj?', text: 'Work out the full cost and save towards it each payday.', actions: [['Start a trip budget', 'go-goals']] });
 
   // Goals
   for (const g of S.goals) {
@@ -658,6 +662,16 @@ function intentGoals() {
   return S.goals.map((g) => { const s = goalStats(g); return `<div class="a-card"><div class="a-card-title">🎯 ${esc(g.name)}</div>${bar(s.current, g.target, 'info')}<small class="muted">${money(s.current)} of ${money(g.target)} · ${Math.round(s.pct)}%</small>${s.remaining > 0 && s.days > 0 ? kv('Needed per month', money(s.perMonth)) + kv('Target date', fmtDate(g.targetDate)) : ''}</div>`; }).join('');
 }
 
+function intentTrip(t) {
+  const list = trips(); const named = list.filter((g) => t.includes(g.trip.kind)); const show = named.length ? named : list;
+  const open = btn(show.length ? 'Open trips' : 'Plan a trip', () => { closeAssistant(); go('goals'); return null; });
+  if (!show.length) return `You haven't planned Umrah or Hajj yet. I can help you work out the cost and save for it. ${open}`;
+  return show.map((g) => {
+    const s = goalStats(g); const pace = tripPace(g); const each = { monthly: 'month', fortnightly: 'fortnight', weekly: 'week' }[S.settings.periodType];
+    return `<div class="a-card"><div class="a-card-title">${esc(g.name)}</div>${bar(s.current, tripCost(g), 'info')}<small class="muted">${money(s.current)} of ${money(tripCost(g))} saved or paid</small>${s.remaining > 0 && pace.left ? kv(`Needed each ${each}`, money(pace.each)) : ''}${kv('Trip date', fmtDate(g.trip.date))}</div>`;
+  }).join('') + open;
+}
+
 function intentDebt() {
   if (!S.debts.length) return 'You have no debts tracked — alhamdulillah! Add any on the Goals tab if you have them.';
   const plan = simulateDebts(S.settings.debtStrategy || 'snowball', S.settings.debtExtra || 0);
@@ -719,6 +733,7 @@ async function respond(input) {
   if (/\b(biggest|largest|top)\b.*\b(expenses?|spend|purchases?|transactions?)\b/.test(t)) return intentBiggest(t);
   if (/\b(net worth|worth|assets)\b/.test(t)) return intentWorth();
   if (/\b(debt|owe|loans?|debt.?free)\b/.test(t) && !extractAmount(text)) return intentDebt();
+  if (/\b(umrah|hajj|hajji)\b/.test(t) && !/\b(spent|paid|bought)\b/.test(t)) return intentTrip(t);
   if (/\b(goals?|house deposit|deposit)\b/.test(t) && !/\b(spent|paid|bought)\b/.test(t)) return intentGoals();
   if (/\b(left|remaining|left to budget|how much can i spend|safe to spend)\b/.test(t) && !/\b(spent|paid|bought)\b/.test(t)) return intentLeft(t);
   if (/\b(how much|what did i spend|spending on|spent on|total spent)\b/.test(t)) return intentSpent(t);

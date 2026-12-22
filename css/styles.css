@@ -245,6 +245,30 @@ input.amt:focus { background: var(--surface); border-color: var(--primary); }
 @keyframes rise { from { height: 0; } }
 @keyframes wave { to { transform: translateX(-50%); } }
 
+/* ---------- Umrah & Hajj: the journey fills in as it is paid for ---------- */
+.trip { background: var(--brand); color: #fff; border-radius: 28px; padding: 20px 18px; margin-bottom: 12px; min-width: 0; }
+.trip small, .trip .hero-date { color: #fff; opacity: .88; } .trip :focus-visible { outline-color: var(--lime); }
+.trip-new { display: grid; gap: 16px; margin-bottom: 22px; } .trip-new p { margin: 6px 0 0; max-width: 46ch; }
+.trips { margin-bottom: 22px; }
+.trip-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; } .trip-top > div { min-width: 0; } .trip-top h3 { font-size: 1.2rem; overflow-wrap: anywhere; }
+.trip-days { flex: none; background: rgba(255,255,255,.16); border-radius: 12px; padding: 8px 12px; font-weight: 650; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.journey { display: block; width: 100%; margin: 14px 0 8px; overflow: visible; }
+.journey path { fill: none; stroke-linecap: round; }
+.j-way { stroke: rgba(255,255,255,.45); stroke-width: 4; stroke-dasharray: 1 13; }
+.j-done { stroke: var(--lime); stroke-width: 8; stroke-dasharray: var(--p) 200; }
+.j-home { fill: #fff; } .j-end rect { fill: var(--ink); } .journey .j-end path { stroke: var(--amber); stroke-width: 4; stroke-linecap: butt; }
+.j-dot { fill: var(--lime); stroke: var(--brand); stroke-width: 5; offset-path: path("M24 124Q300 -56 576 124"); offset-distance: calc(var(--p) * 1%); }
+#view.enter .j-done { animation: travel 1.5s var(--ease); } #view.enter .j-dot { animation: ride 1.5s var(--ease); }
+@keyframes travel { from { stroke-dasharray: 0 200; } }
+@keyframes ride { from { offset-distance: 0%; } }
+.trip-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.trip-amt { font-size: clamp(2.2rem, 10vw, 3.2rem); font-weight: 700; font-stretch: 120%; letter-spacing: -.045em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.trip-pace { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; } .trip-pace b, .trip-pace small { display: block; } .trip-pace b { font-size: 1.1rem; }
+.trip-ok { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--lime); min-height: 46px; } .trip-note { margin: 14px 0 0; }
+.cost { display: grid; grid-template-columns: minmax(0, 1fr) auto 62px; align-items: center; gap: 0 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.cost .cat-name small { display: block; font-weight: 450; } .cost .pill { justify-self: center; } .cost .bar { grid-column: 1 / -1; height: 5px; margin: 2px 0 6px; }
+.field-title { font-size: .88rem; font-weight: 550; color: var(--muted); margin-bottom: 5px; }
+
 /* ---------- Charts ---------- */
 .ring { flex: none; }
 .ring-big { font-size: 22px; font-weight: 700; fill: var(--text); }
@@ -501,6 +525,8 @@ tr.dup td { opacity: .55; }
   .insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0 0 14px; } .insight { max-width: none; }
   .budget-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; } .budget-side { position: sticky; top: 22px; }
   .budget-side .ltb { position: static; padding: 24px; } .budget-side .ltb-top { display: block; } .budget-side .ltb-amt { font-size: 3.2rem; line-height: 1.15; } .budget-side .shares { height: 26px; border-radius: 8px; }
+  .trip { padding: 28px; } .trip-new { grid-template-columns: 1fr auto; align-items: center; }
+  .trip-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .tx-layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 24px; align-items: start; } .filters { position: sticky; top: 22px; } #txlist > .tx-day:first-child { padding-top: 4px; } .tx:hover { transform: translateX(4px); }
   .lc { cursor: crosshair; }
   .modal-backdrop:has(.assistant) { justify-content: flex-end; padding: 16px; } .modal.assistant { max-width: 440px; height: 100%; max-height: 100%; animation-name: side; }
