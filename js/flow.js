@@ -76,7 +76,7 @@ export function mountFlow(rows, total) {
       ribbon(g, f, now, i);
       ctx.fillStyle = over ? '#ff8a73' : '#d4ff3a'; ctx.globalAlpha = hot >= 0 && hot !== i ? 0.5 : 1; ctx.fill();
       if (it.glow > 0) { ctx.fillStyle = `rgba(255,255,255,${it.glow * 0.8})`; ctx.fill(); }
-      ctx.lineCap = 'round'; ctx.lineWidth = Math.min(2.2, g.th * 0.3); ctx.strokeStyle = 'rgba(16,28,140,.55)';
+      ctx.lineCap = 'round'; ctx.lineWidth = Math.min(2.2, g.th * 0.3); ctx.strokeStyle = 'rgba(6,62,56,.6)';
       for (const d of it.dots) {
         if (!still) { d.t = (d.t + (dt / 5200 / f) * d.s * (1 + it.heat * 1.6 + it.glow * 4)) % 1; }
         const t = d.t * f; const len = 9 / g.x1; if (t + len > f) continue;

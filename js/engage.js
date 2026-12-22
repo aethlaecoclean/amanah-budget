@@ -228,7 +228,7 @@ export function confetti() {
   const c = document.createElement('canvas'); c.className = 'confetti';
   const dpr = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * dpr; c.height = innerHeight * dpr;
   document.body.appendChild(c); const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
-  const colors = ['#1f3bff', '#d4ff3a', '#ffc12e', '#ff6a55', '#93a5ff', '#00a888'];
+  const colors = ['#0f766e', '#d4ff3a', '#ffc12e', '#ff6a55', '#2dd4bf', '#ffffff'];
   const parts = Array.from({ length: 110 }, () => ({ x: innerWidth / 2 + (Math.random() - 0.5) * 80, y: innerHeight * 0.35, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 10 - 4, s: 5 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0] }));
   const t0 = performance.now();
   (function frame(t) {

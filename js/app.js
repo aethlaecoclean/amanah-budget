@@ -11,7 +11,7 @@ import * as Engage from './engage.js';
 import { icon } from './icons.js';
 import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -309,7 +309,7 @@ function applyTheme() {
   try { localStorage.setItem('amanah-theme', t); } catch (e) { /* ignore */ }
   if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
-  $('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0d0e11' : '#f3f3ef');
+  $('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0c1210' : '#f4f6f2');
 }
 
 // ====================================================================
