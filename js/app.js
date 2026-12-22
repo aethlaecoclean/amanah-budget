@@ -8,10 +8,11 @@ import * as CSV from './csv.js';
 import * as Charts from './charts.js';
 import * as Sync from './sync.js';
 import * as Engage from './engage.js';
+import * as Trips from './trips.js';
 import { icon } from './icons.js';
 import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '3.0.1';
+const APP_VERSION = '3.1.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -323,7 +324,7 @@ function render() {
   const v = $('#view');
   v.innerHTML = fn(); v.dataset.view = S.tab;
   VIEWS[S.tab + 'Mount']?.();
-  const tab = S.tab === 'bills' ? 'budget' : S.tab;
+  const tab = { bills: 'budget', trip: 'goals' }[S.tab] || S.tab;
   $$('[data-tab]').forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   moveIndicator();
   v.classList.remove('enter');
@@ -1099,7 +1100,10 @@ function accountModal(a) {
 // ====================================================================
 function goalStats(g) {
   const cat = catMap.get(g.categoryId);
-  const current = cat ? Math.max(0, fundBalance(cat, periodFor(S.settings.periodType, today()))) : (g.manualCurrent || 0);
+  const balance = cat ? fundBalance(cat, periodFor(S.settings.periodType, today())) : 0;
+  // Money already paid towards a trip has left the fund but still counts as progress.
+  const paid = g.trip ? Trips.tripPaid(g) : 0;
+  const current = cat ? Math.max(0, balance + paid) : Math.max(g.manualCurrent || 0, paid);
   const remaining = Math.max(0, g.target - current);
   const days = g.targetDate ? daysBetween(today(), g.targetDate) : 0;
   const months = days / 30.4375;
@@ -1113,7 +1117,7 @@ function goalStats(g) {
 
 const goalsHtml = () => `
   <div class="row between" style="margin-bottom:10px"><h2>Savings goals</h2><button class="btn sm soft" data-act="add-goal">+ New goal</button></div>
-  <div class="goals">${S.goals.map((g) => {
+  <div class="goals">${S.goals.filter((g) => !g.trip).map((g) => {
     const s = goalStats(g);
     return `<div class="card goal"><div class="vessel" aria-hidden="true"><div class="liquid" style="--lv:${s.pct.toFixed(1)}%"><svg viewBox="0 0 160 12" preserveAspectRatio="none"><path d="M0 6Q20 0 40 6T80 6T120 6T160 6V12H0Z"/></svg></div><b>${Math.round(s.pct)}%</b></div><div class="goal-body">
       <div class="card-head"><h3>${esc(g.name)}</h3><button class="icon-btn" data-act="edit-goal" data-id="${g.id}" aria-label="Edit goal">${icon('edit', 18)}</button></div>
@@ -1132,7 +1136,7 @@ const goalsHtml = () => `
       <p class="hint">${s.cat ? `Linked to the <b>${esc(s.cat.name)}</b> sinking fund — progress updates as you budget into it.` : 'Manual balance — edit the goal to update it, or link it to a sinking fund.'}</p>
     </div></div>`;
   }).join('') || '<div class="card"><p class="empty">No goals yet. Add one — like a $40,000–$80,000 house deposit.</p></div>'}</div>`;
-VIEWS.goals = () => goalsHtml() + `<div class="debts">${debtHtml()}</div>`;
+VIEWS.goals = () => Trips.tripsHtml() + goalsHtml() + `<div class="debts">${debtHtml()}</div>`;
 
 function goalCalc(el) {
   const g = S.goals.find((x) => x.id === el.dataset.id); const s = goalStats(g);
@@ -1995,6 +1999,7 @@ async function main() {
     afterSync: () => uploadRemindersNow(false)
   });
   Engage.install();
+  Trips.install();
   const posted = await processSchedules();
   render();
   HOOKS.afterBoot.forEach((f) => f());
@@ -2023,5 +2028,5 @@ export {
   S, VIEWS, ACTIONS, CHANGES, HOOKS, catMap, periodFor, planned, setPlanned, sumsInRange, catState, budgetTotals,
   isIncomeCat, catName, fundBalance, zakatCalc, zakatOwed, hawlInfo, goalStats, simulateDebts, debtCurrent,
   dueSoon, nextDue, remindersHtml, saveRec, delRec, saveSettings, toast, openModal, closeModal, modalHead, txModal,
-  paymentModal, go, rerender, matchRule, switchHtml, uploadRemindersNow, shiftPeriod, exportICS
+  paymentModal, go, rerender, matchRule, switchHtml, uploadRemindersNow, shiftPeriod, exportICS, snapshot
 };

@@ -15,6 +15,7 @@ amanah-budget/
 ├── js/db.js          IndexedDB storage
 ├── js/csv.js         Bank CSV parser + CommBank/NAB/ANZ/Westpac detection
 ├── js/charts.js      SVG charts (no libraries)
+├── js/trips.js       Umrah & Hajj trip budgets
 ├── js/utils.js       Money, dates, Hijri conversion
 ├── js/sync.js        Encrypted sync + notifications
 ├── worker/           Optional Cloudflare sync & push server
@@ -148,6 +149,11 @@ How it works:
 Sadaqah is logged separately from Zakat.
 
 **Goals:** Set a target and date (e.g. a $60,000 house deposit) and link the goal to a sinking fund. The goal shows the amount needed per month, fortnight and week. The "If I save $X per month" calculator shows when you'd reach it.
+
+**Umrah & Hajj (Goals tab):** Tap *Plan Umrah* or *Plan Hajj*, then enter who is going, when, and a package price. Qist fills in the other usual costs as estimates for you to edit, and creates a sinking fund to save in.
+- **Plan it this month** puts the amount you need into your budget. The amount follows your pay cycle.
+- **Pay** on any cost records a deposit or payment as a normal transaction from the fund. Paid money still counts towards the trip.
+- Hajj dates come from the Umm al-Qura calendar and can move by a day.
 
 **Bills & recurring (new in 1.1):** Open *Budget → Coming up → Bills & recurring* or *Transactions → ↻ Recurring*. Add rent, salary, phone, insurance and subscriptions:
 - **Auto** items are added to your transactions on their due date, the next time you open the app.
