@@ -1,4 +1,4 @@
-// Amanah Budget — sync & push server for Cloudflare Workers (free plan).
+// Qist Budget — sync & push server for Cloudflare Workers (free plan).
 //
 // Privacy: budget records arrive already encrypted (AES-256-GCM) by the app with a key derived
 // from your sync code. This server only ever stores opaque blobs and cannot read your finances.
@@ -224,12 +224,12 @@ export class PushHub {
       for (const r of list) {
         if (typeof r.id !== 'string' || !Number.isFinite(r.at) || r.at < now - 3600e3 || r.at > now + 400 * 86400e3) continue;
         this.sql.exec('INSERT INTO rem (vault, id, at, title, body, sent) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(vault, id) DO NOTHING',
-          vault, r.id.slice(0, 80), Math.round(r.at), String(r.title || 'Amanah Budget').slice(0, 120), String(r.body || '').slice(0, 240));
+          vault, r.id.slice(0, 80), Math.round(r.at), String(r.title || 'Qist Budget').slice(0, 120), String(r.body || '').slice(0, 240));
         n++;
       }
       return json({ ok: true, stored: n });
     }
-    if (path === '/test') return json(await this.sendToVault(vault, { title: 'Amanah Budget', body: 'Notifications are working ✓', tag: 'test', url: './' }));
+    if (path === '/test') return json(await this.sendToVault(vault, { title: 'Qist Budget', body: 'Notifications are working ✓', tag: 'test', url: './' }));
     return json({ error: 'not found' }, 404);
   }
 }

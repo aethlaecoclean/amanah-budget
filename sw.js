@@ -1,6 +1,6 @@
-// Amanah Budget service worker — caches the app shell so it runs fully offline.
+// Qist Budget service worker — caches the app shell so it runs fully offline.
 // Bump CACHE when you change any file so phones pick up the new version.
-const CACHE = 'amanah-v2.0.0';
+const CACHE = 'qist-v3.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,10 @@ const ASSETS = [
   './js/charts.js',
   './js/sync.js',
   './js/engage.js',
+  './js/icons.js',
+  './js/motion.js',
+  './js/flow.js',
+  './fonts/archivo-latin.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -54,8 +58,8 @@ self.addEventListener('fetch', (e) => {
 // ---------- Push notifications (bill reminders, Zakat due date) ----------
 self.addEventListener('push', (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: 'Amanah Budget', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Amanah Budget', {
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: 'Qist Budget', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Qist Budget', {
     body: d.body || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png', tag: d.tag, data: { url: d.url || './' }
   }));
 });

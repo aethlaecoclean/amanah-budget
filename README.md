@@ -1,6 +1,6 @@
-# Amanah Budget
+# Qist Budget
 
-A zero-based budgeting app with Zakat & Sadaqah tracking. It runs entirely on your own devices: no accounts, no cloud, no fees, no external libraries. Your data is stored in your browser's IndexedDB and never leaves the device.
+*Qist* (قسط) means a fair share. This is a zero-based budgeting app with Zakat & Sadaqah tracking. It runs entirely on your own devices: no accounts, no cloud, no fees, no external libraries. Your data is stored in your browser's IndexedDB and never leaves the device.
 
 ## What's inside
 
@@ -93,7 +93,7 @@ Browsers can delete stored data if you clear site data, uninstall the app, or (o
 
 ## 6. Updating the app
 
-If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `amanah-v1.0.1`). Then open the app twice on each device: once to download the new version, and once to use it.
+If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.0.1`). Then open the app twice on each device: once to download the new version, and once to use it.
 
 ---
 
@@ -117,7 +117,9 @@ How it works:
 
 ## Quick tour
 
-**Home & Amanah assistant (new in 2.0):** The Home tab greets you, shows the date in both calendars, and works out what's **safe to spend today**. A ring compares how much you've spent with how much of the pay period has gone. Below that are insights picked for you. Tap **✦** anywhere to chat with **Amanah**, which works fully offline. For example:
+**Renamed in 3.0:** Amanah Budget is now Qist Budget. Your data, backups, sync code and sync server all carry over, so the repository, the `amanah-sync` server name and the storage names stay as they were. Old backup files still restore. An icon already on your home screen may keep the old name; don't delete it just to refresh the name without making a backup first, because on iPhone removing the app removes its data.
+
+**Home & Qist assistant (new in 2.0):** The Home tab greets you, shows the date in both calendars, and works out what's **safe to spend today**. A bar compares how much you've spent with how much of the pay period has gone, and the share flow shows your income dividing into the shares you planned, filling as you spend or set money aside. Below that are insights picked for you. Tap **✦** anywhere to chat with **Qist**, which works fully offline. For example:
 - *"spent $42 at Coles"* or *"$6 coffee yesterday"* logs spending.
 - *"got paid 2800"* logs income.
 - *"how much on fuel this month?"* or *"left in groceries?"* answers from your budget.

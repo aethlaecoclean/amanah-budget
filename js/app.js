@@ -1,4 +1,4 @@
-// Amanah Budget — zero-based budgeting + Zakat tracking. All data in IndexedDB on this device.
+// Qist Budget — zero-based budgeting + Zakat tracking. All data in IndexedDB on this device.
 import * as DB from './db.js';
 import {
   $, $$, uid, money, toCents, centsInput, esc, iso, parseISO, today, addDays, addMonths,
@@ -8,8 +8,10 @@ import * as CSV from './csv.js';
 import * as Charts from './charts.js';
 import * as Sync from './sync.js';
 import * as Engage from './engage.js';
+import { icon } from './icons.js';
+import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '3.0.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -281,15 +283,16 @@ function openModal(html, { wide = false, onMount } = {}) {
   $('.modal-backdrop', root).addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) closeModal(); });
   $$('[data-close]', m).forEach((b) => b.addEventListener('click', closeModal));
   onMount?.(m);
+  dragToClose(m, closeModal);
   const f = $('input:not([type=checkbox]):not([type=file]), select', m);
   if (f && matchMedia('(pointer:fine)').matches) f.focus();
   return m;
 }
 function closeModal() {
-  const root = $('#modal-root'); const was = root.classList.contains('open'); root.classList.remove('open'); root.innerHTML = ''; document.body.style.overflow = '';
+  const root = $('#modal-root'); const was = root.classList.contains('open'); if (was) ghostOut(root); root.classList.remove('open'); root.innerHTML = ''; document.body.style.overflow = '';
   if (was) HOOKS.onModalClosed.forEach((f) => f());
 }
-const modalHead = (title) => `<div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Close">✕</button></div>`;
+const modalHead = (title) => `<div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>`;
 
 function catOptions(selected = '', { includeIncome = true, includeNone = true, incomeFirst = false } = {}) {
   let groups = S.groups.filter((g) => includeIncome || !g.isIncome);
@@ -306,7 +309,7 @@ function applyTheme() {
   try { localStorage.setItem('amanah-theme', t); } catch (e) { /* ignore */ }
   if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
-  $('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0f1513' : '#0f766e');
+  $('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0d0e11' : '#f3f3ef');
 }
 
 // ====================================================================
@@ -317,14 +320,24 @@ const HOOKS = { reminders: [], ics: [], afterRender: [], onTxSaved: [], settings
 function render() {
   const fn = VIEWS[S.tab] || VIEWS.budget;
   const y = window.scrollY;
-  $('#view').innerHTML = fn();
+  const v = $('#view');
+  v.innerHTML = fn(); v.dataset.view = S.tab;
   VIEWS[S.tab + 'Mount']?.();
-  $$('.tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
-  $('#fab').classList.toggle('hidden', !['home', 'budget', 'transactions'].includes(S.tab));
-  if (!render._keepScroll) { const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  const tab = S.tab === 'bills' ? 'budget' : S.tab;
+  $$('[data-tab]').forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  moveIndicator();
+  v.classList.remove('enter');
+  if (!render._keepScroll) { void v.offsetWidth; v.classList.add('enter'); }
+  applyMotion(v); Charts.mount(v);
   HOOKS.afterRender.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
   if (render._keepScroll) window.scrollTo(0, y);
   render._keepScroll = false;
+}
+// Slide the highlight in the navigation to the active screen.
+function moveIndicator() {
+  const nav = $('.tabbar'); const on = $('button.active', nav); const ind = $('.ind', nav);
+  ind.classList.toggle('off', !on || !on.offsetWidth); if (!on || !on.offsetWidth) return;
+  ind.style.width = `${on.offsetWidth}px`; ind.style.height = `${on.offsetHeight}px`; ind.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
 }
 const rerender = () => { render._keepScroll = true; render(); };
 function go(tab) { S.tab = tab; render(); window.scrollTo(0, 0); }
@@ -339,21 +352,24 @@ function periodBar(p) {
     <div class="seg" role="tablist">
       ${['monthly', 'fortnightly', 'weekly'].map((x) => `<button data-act="ptype" data-v="${x}" class="${t === x ? 'active' : ''}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}
     </div>
-    <div class="row"><button class="btn sm ghost" data-act="plan-recurring" title="Plan from bills &amp; recurring">↻ From bills</button><button class="btn sm ghost" data-act="copy-prev">⧉ Copy previous</button></div>
+    <div class="row"><button class="btn sm ghost" data-act="plan-recurring" title="Plan from bills &amp; recurring">${icon('repeat', 16)} From bills</button><button class="btn sm ghost" data-act="copy-prev">${icon('copy', 16)} Copy previous</button></div>
   </div>
   <div class="periodbar">
-    <button class="icon-btn" data-act="period" data-dir="-1" aria-label="Previous period">‹</button>
+    <button class="icon-btn" data-act="period" data-dir="-1" aria-label="Previous period">${icon('left')}</button>
     <div class="p-label"><b>${esc(p.label)}</b><small>${fmtDate(p.start)} → ${fmtDate(p.end)}</small></div>
-    <button class="icon-btn" data-act="period" data-dir="1" aria-label="Next period">›</button>
+    <button class="icon-btn" data-act="period" data-dir="1" aria-label="Next period">${icon('right')}</button>
   </div>`;
 }
 
-function ltbHtml(t) {
+function ltbHtml(t, p = curPeriod()) {
   const cls = t.left === 0 && t.plIncome > 0 ? 'zero' : t.left < 0 ? 'over' : 'left';
-  const label = cls === 'zero' ? '🎉 Zero-based budget — every dollar has a job!' : cls === 'over' ? 'Over budget by' : 'Left to budget';
+  const label = cls === 'zero' ? 'Every dollar has a job' : cls === 'over' ? 'Over budget by' : 'Left to budget';
+  const whole = Math.max(t.plIncome, t.plOut, 1);
+  const shares = S.groups.filter((g) => !g.isIncome).map((g) => ({ g, v: S.categories.filter((c) => c.groupId === g.id).reduce((s, c) => s + planned(p, c.id), 0) }));
   return `<div class="card ltb ${cls}" id="ltb">
-    <div class="ltb-label">${label}</div>
-    <div class="ltb-amt">${money(Math.abs(t.left))}</div>
+    <div class="ltb-top"><div class="ltb-label">${cls === 'zero' ? icon('check', 18) : ''}${label}</div>
+    <div class="ltb-amt">${num('ltb', Math.abs(t.left))}</div></div>
+    <div class="shares" aria-hidden="true">${shares.map(({ g, v }) => `<i data-bar="sh-${g.id}" style="width:${((v / whole) * 100).toFixed(2)}%" title="${esc(g.name)}"></i>`).join('')}</div>
     <div class="ltb-eq">${money(t.plIncome)} planned income − ${money(t.plOut)} planned expenses &amp; savings</div>
   </div>`;
 }
@@ -372,7 +388,7 @@ function catParts(c, s) {
       : `<span class="rem ok">${money(s.remaining)} ${s.fund ? 'available' : 'left'}</span>`;
   }
   return {
-    bar: `<div class="bar"><span class="${cls}" style="width:${Math.max(0, pct).toFixed(1)}%"></span></div>`,
+    bar: `<div class="bar"><span class="${cls}" data-bar="cat-${c.id}" style="width:${Math.max(0, pct).toFixed(1)}%"></span></div>`,
     sub: `<div class="cat-sub"><span>${left}</span>${right}</div>`
   };
 }
@@ -381,7 +397,7 @@ function catRow(c, p, sums) {
   const s = catState(c, p, sums); const parts = catParts(c, s);
   return `<div class="cat-row" data-cat="${c.id}">
     <div class="cat-main">
-      <button class="cat-name" data-act="edit-cat" data-id="${c.id}"><span class="nm">${esc(c.name)}</span>${c.rollover ? '<span class="tag">↻ Fund</span>' : ''}${c.zakatable ? '<span class="tag z">Zakatable</span>' : ''}</button>
+      <button class="cat-name" data-act="edit-cat" data-id="${c.id}"><span class="nm">${esc(c.name)}</span>${c.rollover ? '<span class="tag">Fund</span>' : ''}${c.zakatable ? '<span class="tag z">Zakatable</span>' : ''}</button>
       <input class="amt" inputmode="decimal" placeholder="0.00" value="${centsInput(s.pl)}" data-input="planned" data-id="${c.id}" aria-label="Planned for ${esc(c.name)}">
     </div>
     ${parts.bar}${parts.sub}
@@ -390,24 +406,24 @@ function catRow(c, p, sums) {
 
 VIEWS.budget = () => {
   const p = curPeriod(); const sums = sumsInRange(p.start, p.end); const t = budgetTotals(p, sums);
-  let html = periodBar(p) + ltbHtml(t) + `
-  <div class="grid3" style="margin-bottom:12px">
-    <div class="stat"><div class="lbl">Income received</div><div class="val">${money(t.actIncome)}</div></div>
-    <div class="stat"><div class="lbl">Spent</div><div class="val">${money(t.actOut)}</div></div>
-    <div class="stat"><div class="lbl">Cash left</div><div class="val" style="color:${t.actIncome - t.actOut < 0 ? 'var(--over)' : 'inherit'}">${money(t.actIncome - t.actOut)}</div></div>
-  </div>` + remindersHtml();
+  let html = periodBar(p) + `<div class="budget-split"><div class="budget-side">` + ltbHtml(t, p) + `
+  <div class="grid3 tiles">
+    <div class="stat"><div class="lbl">Income received</div><div class="val">${num('b-actIncome', t.actIncome)}</div></div>
+    <div class="stat"><div class="lbl">Spent</div><div class="val">${num('b-actOut', t.actOut)}</div></div>
+    <div class="stat"><div class="lbl">Cash left</div><div class="val" style="color:${t.actIncome - t.actOut < 0 ? 'var(--over)' : 'inherit'}">${num('b-cash', t.actIncome - t.actOut)}</div></div>
+  </div>` + remindersHtml() + '</div><div class="budget-groups">';
   for (const g of S.groups) {
     const cats = S.categories.filter((c) => c.groupId === g.id);
     const gPl = cats.reduce((s, c) => s + planned(p, c.id), 0);
     html += `<section class="card group" data-group="${g.id}">
       <div class="group-head"><h3>${esc(g.name)}</h3><span class="gtot" data-gtot="${g.id}">${money(gPl)}</span>
-        <button class="icon-btn" data-act="edit-group" data-id="${g.id}" aria-label="Group options">⋯</button></div>
+        <button class="icon-btn" data-act="edit-group" data-id="${g.id}" aria-label="Group options">${icon('more')}</button></div>
       ${cats.map((c) => catRow(c, p, sums)).join('') || '<p class="empty">No categories yet.</p>'}
       <button class="link-btn" data-act="add-cat" data-group="${g.id}">+ Add category</button>
     </section>`;
   }
-  html += `<button class="btn ghost block" data-act="add-group">+ Add category group</button>
-  <p class="hint" style="text-align:center">Each pay-cycle view (monthly / fortnightly / weekly) keeps its own plan. Tap a category name to rename, reorder or make it a sinking fund.</p>`;
+  html += `<button class="btn ghost block" data-act="add-group">${icon('plus', 18)} Add category group</button>
+  <p class="hint" style="text-align:center">Each pay-cycle view (monthly / fortnightly / weekly) keeps its own plan. Tap a category name to rename, reorder or make it a sinking fund.</p></div></div>`;
   return html;
 };
 
@@ -419,12 +435,13 @@ function onPlannedInput(el) {
   S.budgets.set(rid, { id: rid, key: p.key, type: p.type, start: p.start, categoryId: id, planned: cents });
   savePlanned(p, id, cents);
   const sums = sumsInRange(p.start, p.end);
-  $('#ltb').outerHTML = ltbHtml(budgetTotals(p, sums));
+  $('#ltb').outerHTML = ltbHtml(budgetTotals(p, sums), p);
   const c = catMap.get(id); const row = el.closest('.cat-row');
   const parts = catParts(c, catState(c, p, sums));
   $('.bar', row).outerHTML = parts.bar; $('.cat-sub', row).outerHTML = parts.sub;
   const g = c.groupId; const gt = $(`[data-gtot="${g}"]`);
   if (gt) gt.textContent = money(S.categories.filter((x) => x.groupId === g).reduce((s, x) => s + planned(p, x.id), 0));
+  applyMotion($('#view'));
 }
 
 async function copyPrevious() {
@@ -583,9 +600,9 @@ function txListHtml() {
 VIEWS.transactions = () => {
   const f = S.filters;
   return `
-  <div class="row between" style="margin-bottom:10px"><h2>Transactions</h2>
-    <div class="row"><button class="btn sm ghost" data-act="go-bills">↻ Recurring</button><button class="btn sm soft" data-act="import-csv">⇪ Import CSV</button></div></div>
-  <div class="card filters">
+  <div class="row between wrap" style="margin-bottom:12px"><h2>Transactions</h2>
+    <div class="row wrap"><button class="btn sm ghost" data-act="go-bills">${icon('repeat', 16)} Recurring</button><button class="btn sm soft" data-act="import-csv">${icon('upload', 16)} Import CSV</button></div></div>
+  <div class="tx-layout"><div class="card filters">
     <input type="search" class="full" placeholder="Search merchant, notes, category, amount…" value="${esc(f.q)}" data-input="tx-q">
     <select data-change="tx-filter" data-k="cat"><option value="">All categories</option><option value="__none" ${f.cat === '__none' ? 'selected' : ''}>Uncategorised</option>${catOptions(f.cat, { includeNone: false })}</select>
     <select data-change="tx-filter" data-k="type"><option value="">Income &amp; expenses</option><option value="expense" ${f.type === 'expense' ? 'selected' : ''}>Expenses</option><option value="income" ${f.type === 'income' ? 'selected' : ''}>Income</option></select>
@@ -596,7 +613,7 @@ VIEWS.transactions = () => {
       <button class="btn sm ghost" data-act="tx-clear">Clear filters</button>
     </div>
   </div>
-  <div id="txlist">${txListHtml()}</div>`;
+  <div id="txlist">${txListHtml()}</div></div>`;
 };
 
 function txModal(tx, preset = {}, onSaved = null) {
@@ -635,7 +652,7 @@ function txModal(tx, preset = {}, onSaved = null) {
           <div class="split-row" data-i="${i}">
             <select data-k="cat">${catOptions(s.categoryId)}</select>
             <input data-k="amt" inputmode="decimal" value="${centsInput(s.amount)}" placeholder="0.00">
-            <button class="icon-btn" data-k="rm" aria-label="Remove split">✕</button>
+            <button class="icon-btn" data-k="rm" aria-label="Remove split">${icon('close', 18)}</button>
           </div>`).join('') + `
           <div class="split-status ${diff === 0 ? 'ok' : 'bad'}">${diff === 0 ? '✓ Fully assigned' : diff > 0 ? `${money(diff)} left to assign` : `${money(-diff)} over the total`}</div>
           <button class="btn sm ghost" data-k="add">+ Add split line</button>`;
@@ -912,10 +929,10 @@ VIEWS.zakat = () => {
   <div class="card zk-hero">
     <div class="row between wrap"><span class="muted">Net zakatable wealth</span>
       ${z.nisab ? `<span class="badge ${z.above ? 'above' : 'below'}">${z.above ? '✓ Above Nisab' : 'Below Nisab'}</span>` : `<span class="badge below">Set Nisab ↓</span>`}</div>
-    <div class="big">${money(z.net)}</div>
+    <div class="big">${num('z-net', z.net)}</div>
     <div class="grid2" style="margin-top:10px">
       <div class="stat"><div class="lbl">Nisab (${st.nisabBasis})</div><div class="val">${z.nisab ? money(z.nisab) : '—'}</div></div>
-      <div class="stat"><div class="lbl">Zakat due (2.5%)</div><div class="val" style="color:var(--gold)">${money(z.due)}</div></div>
+      <div class="stat"><div class="lbl">Zakat due (2.5%)</div><div class="val" >${num('z-due', z.due)}</div></div>
     </div>
     ${!z.above && z.nisab ? `<p class="hint">${money(z.nisab - z.net)} below the Nisab — no Zakat is due on this wealth right now.</p>` : ''}
   </div>
@@ -928,11 +945,11 @@ VIEWS.zakat = () => {
       <div class="stat"><div class="lbl">Paid so far</div><div class="val" style="color:var(--ok)">${money(o.paid)}</div></div>
       <div class="stat"><div class="lbl">Remaining</div><div class="val" style="color:${o.remaining ? 'var(--over)' : 'var(--ok)'}">${money(o.remaining)}</div></div>
     </div>
-    <div class="bar" style="height:10px;margin-top:12px"><span class="ok" style="width:${paidPct}%"></span></div>
-    <p class="hint">${o.locked ? `🔒 Due amount locked on ${fmtDate(o.locked.date)} — it won't change as your balances move.` : 'The due amount follows your live balances. Lock it when your Hawl completes so paying Zakat doesn\'t shrink the figure.'}</p>
+    <div class="bar" style="height:10px;margin-top:12px"><span class="ok" data-bar="zpaid" style="width:${paidPct}%"></span></div>
+    <p class="hint">${o.locked ? `Due amount locked on ${fmtDate(o.locked.date)} — it won't change as your balances move.` : 'The due amount follows your live balances. Lock it when your Hawl completes so paying Zakat doesn\'t shrink the figure.'}</p>
     <div class="row wrap" style="margin-top:10px">
       <button class="btn sm" data-act="add-payment" data-kind="zakat">+ Record Zakat paid</button>
-      <button class="btn sm ghost" data-act="lock-due">${o.locked ? 'Unlock amount' : '🔒 Lock due amount'}</button>
+      <button class="btn sm ghost" data-act="lock-due">${o.locked ? 'Unlock amount' : `${icon('lock', 16)} Lock due amount`}</button>
     </div>
   </div>
 
@@ -940,7 +957,7 @@ VIEWS.zakat = () => {
     <div class="card-head"><h3>Hawl tracker (354-day lunar year)</h3></div>
     ${h.start ? `
       <div class="hawl-ring">
-        ${Charts.donut([{ label: 'Elapsed', value: h.elapsed, color: 'var(--gold)' }, { label: 'Remaining', value: HAWL_DAYS - h.elapsed, color: 'transparent' }], { size: 110, thickness: 12, center: `${Math.round(h.pct)}%`, sub: 'of Hawl' })}
+        ${Charts.ring(h.pct, { size: 116, thickness: 11, color: 'var(--gold-mark)', center: `${Math.round(h.pct)}%`, sub: 'of Hawl' })}
         <div><div class="hawl-days">${h.daysLeft > 0 ? h.daysLeft : 0}</div><div class="muted">${h.daysLeft > 0 ? 'days until Zakat is due' : h.daysLeft === 0 ? 'Zakat is due today' : `Hawl completed ${-h.daysLeft} day(s) ago`}</div>
         ${h.daysLeft <= 0 ? '<span class="badge due" style="margin-top:6px">Zakat due</span>' : ''}</div>
       </div>
@@ -954,6 +971,7 @@ VIEWS.zakat = () => {
   </div>
   </div>
 
+  <div class="wide-2col">
   <div class="card">
     <div class="card-head"><h3>Fund ${per === 'monthly' ? 'monthly' : per} Zakat</h3></div>
     <p style="margin-top:0">Estimated annual Zakat <b>${money(annual)}</b> ÷ ${nPer} ${per === 'monthly' ? 'months' : per === 'fortnightly' ? 'fortnights' : 'weeks'} = <b>${money(perAmt)}</b> per period.</p>
@@ -976,6 +994,9 @@ VIEWS.zakat = () => {
     </div>
     <p class="hint">Enter today's price per gram and the Nisab is worked out for you, or type the threshold directly (e.g. from your local Zakat organisation). Both are saved, so it works fully offline.</p>
   </div>
+  </div>
+
+  <div class="wide-2col">
 
   <div class="card">
     <div class="card-head"><h3>What's counted</h3></div>
@@ -994,6 +1015,7 @@ VIEWS.zakat = () => {
     ${S.accounts.map((a) => `<button class="pay-item" data-act="edit-account" data-id="${a.id}">
       <span><b>${esc(a.name)}</b><small>${a.type === 'asset' ? (a.zakatable ? 'Zakatable asset' : 'Exempt / personal use') : (a.deductible ? 'Liability · deducted from Zakat' : 'Liability · not deducted')}</small></span>
       <span class="num" style="font-weight:700;color:${a.type === 'liability' ? 'var(--over)' : 'inherit'}">${a.type === 'liability' && a.balance ? '−' : ''}${money(a.balance)}</span></button>`).join('') || '<p class="muted">No accounts yet.</p>'}
+  </div>
   </div>
 
   <div class="wide-2col">
@@ -1091,27 +1113,26 @@ function goalStats(g) {
 
 const goalsHtml = () => `
   <div class="row between" style="margin-bottom:10px"><h2>Savings goals</h2><button class="btn sm soft" data-act="add-goal">+ New goal</button></div>
-  ${S.goals.map((g) => {
+  <div class="goals">${S.goals.map((g) => {
     const s = goalStats(g);
-    return `<div class="card goal">
-      <div class="card-head"><h3>${esc(g.name)}</h3><button class="icon-btn" data-act="edit-goal" data-id="${g.id}" aria-label="Edit goal">✎</button></div>
-      <div class="row between"><span class="g-amt">${money(s.current)}</span><span class="muted">of ${money(g.target)}</span></div>
-      <div class="bar"><span class="${s.pct >= 100 ? 'ok' : 'info'}" style="width:${s.pct}%"></span></div>
-      <div class="row between muted" style="font-size:.82rem"><span>${Math.round(s.pct)}% · ${money(s.remaining)} to go</span><span>${g.targetDate ? 'by ' + fmtDate(g.targetDate) : 'no date'}</span></div>
+    return `<div class="card goal"><div class="vessel" aria-hidden="true"><div class="liquid" style="--lv:${s.pct.toFixed(1)}%"><svg viewBox="0 0 160 12" preserveAspectRatio="none"><path d="M0 6Q20 0 40 6T80 6T120 6T160 6V12H0Z"/></svg></div><b>${Math.round(s.pct)}%</b></div><div class="goal-body">
+      <div class="card-head"><h3>${esc(g.name)}</h3><button class="icon-btn" data-act="edit-goal" data-id="${g.id}" aria-label="Edit goal">${icon('edit', 18)}</button></div>
+      <div class="g-amt">${num(`goal-${g.id}`, s.current)}</div>
+      <div class="row between wrap muted" style="font-size:.85rem"><span>of ${money(g.target)} · ${money(s.remaining)} to go</span><span>${g.targetDate ? 'by ' + fmtDate(g.targetDate) : 'no date'}</span></div>
       ${s.remaining > 0 && g.targetDate ? (s.days > 0 ? `
       <div class="grid3" style="margin-top:12px">
         <div class="stat"><div class="lbl">Per month</div><div class="val">${money(s.perMonth)}</div></div>
         <div class="stat"><div class="lbl">Per fortnight</div><div class="val">${money(s.perFortnight)}</div></div>
         <div class="stat"><div class="lbl">Per week</div><div class="val">${money(s.perWeek)}</div></div>
-      </div>` : '<p class="hint" style="color:var(--over)">Target date has passed — pick a new date.</p>') : s.remaining <= 0 ? '<p class="hint" style="color:var(--ok)">🎉 Goal reached — alhamdulillah!</p>' : ''}
+      </div>` : '<p class="hint" style="color:var(--over)">Target date has passed — pick a new date.</p>') : s.remaining <= 0 ? '<p class="hint" style="color:var(--ok)">Goal reached — alhamdulillah!</p>' : ''}
       <div class="divider"></div>
       <div class="row wrap" style="gap:6px"><span class="muted" style="font-size:.85rem">If I save</span>
         <input style="width:110px" inputmode="decimal" placeholder="1000" data-input="goal-calc" data-id="${g.id}">
         <span class="muted" style="font-size:.85rem">per month →</span><b id="gc-${g.id}" style="font-size:.9rem">…</b></div>
       <p class="hint">${s.cat ? `Linked to the <b>${esc(s.cat.name)}</b> sinking fund — progress updates as you budget into it.` : 'Manual balance — edit the goal to update it, or link it to a sinking fund.'}</p>
-    </div>`;
-  }).join('') || '<div class="card"><p class="empty">No goals yet. Add one — like a $40,000–$80,000 house deposit.</p></div>'}`;
-VIEWS.goals = () => goalsHtml() + debtHtml();
+    </div></div>`;
+  }).join('') || '<div class="card"><p class="empty">No goals yet. Add one — like a $40,000–$80,000 house deposit.</p></div>'}</div>`;
+VIEWS.goals = () => goalsHtml() + `<div class="debts">${debtHtml()}</div>`;
 
 function goalCalc(el) {
   const g = S.goals.find((x) => x.id === el.dataset.id); const s = goalStats(g);
@@ -1150,42 +1171,69 @@ function goalModal(g) {
 // ====================================================================
 // REPORTS VIEW
 // ====================================================================
+// Running total of spending by day of the period, for this period and the one before it.
+function spendingPace(p) {
+  const run = (q) => {
+    const end = q.end < today() ? q.end : today(); const n = daysBetween(q.start, end) + 1; if (n < 1) return [];
+    const byDay = new Array(n).fill(0);
+    for (const t of S.transactions) {
+      if (t.date < q.start || t.date > end) continue;
+      for (const s of t.splits) if (!isIncomeCat(catMap.get(s.categoryId))) byDay[daysBetween(q.start, t.date)] += t.type === 'income' ? (s.categoryId ? -s.amount : 0) : s.amount;
+    }
+    let sum = 0; return byDay.map((v, i) => ({ x: i + 1, y: (sum += v) }));
+  };
+  const last = run(shiftPeriod(p, -1));
+  return { now: run(p), last: last.some((d) => d.y) ? last : [] };
+}
+
 VIEWS.reports = () => {
   const p = curPeriod(); const sums = sumsInRange(p.start, p.end);
   const spend = S.categories.filter((c) => !isIncomeCat(c)).map((c) => {
-    const e = sums.get(c.id) || { spent: 0, income: 0 }; return { label: c.name, value: e.spent - e.income };
+    const e = sums.get(c.id) || { spent: 0, income: 0 }; return { id: c.id, label: c.name, value: e.spent - e.income };
   });
   const un = sums.get('');
-  if (un && un.spent) spend.push({ label: 'Uncategorised', value: un.spent, color: '#94a3b8' });
+  if (un && un.spent) spend.push({ id: 'none', label: 'Uncategorised', value: un.spent, muted: true });
   const items = spend.filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
   const top = items.slice(0, 9);
-  if (items.length > 9) top.push({ label: 'Other', value: items.slice(9).reduce((s, x) => s + x.value, 0), color: '#94a3b8' });
+  if (items.length > 9) top.push({ id: 'other', label: `${items.length - 9} more`, value: items.slice(9).reduce((s, x) => s + x.value, 0), muted: true });
   const totalSpent = items.reduce((s, x) => s + x.value, 0);
 
   const pva = S.groups.filter((g) => !g.isIncome).map((g) => {
     const cats = S.categories.filter((c) => c.groupId === g.id);
-    return { label: g.name, planned: cats.reduce((s, c) => s + planned(p, c.id), 0), actual: cats.reduce((s, c) => { const e = sums.get(c.id) || { spent: 0, income: 0 }; return s + e.spent - e.income; }, 0) };
+    return { id: g.id, label: g.name, planned: cats.reduce((s, c) => s + planned(p, c.id), 0), actual: cats.reduce((s, c) => { const e = sums.get(c.id) || { spent: 0, income: 0 }; return s + e.spent - e.income; }, 0) };
   }).filter((r) => r.planned || r.actual);
 
   const o = zakatOwed();
   const snaps = S.snapshots.slice(-180);
+  const pace = spendingPace(p); const before = pace.last.length ? pace.last[Math.min(pace.now.length, pace.last.length) - 1]?.y : 0;
+  const gap = totalSpent - (before || 0);
+  const day = (n) => fmtDate(iso(new Date(n * 864e5 + 432e5)), { day: 'numeric', month: 'short', year: '2-digit' });
+  const pts = (k) => snaps.map((s) => ({ x: Math.round(Date.parse(s.date) / 864e5), y: s[k] || 0 }));
 
   return `
   <div class="periodbar">
-    <button class="icon-btn" data-act="period" data-dir="-1" aria-label="Previous period">‹</button>
+    <button class="icon-btn" data-act="period" data-dir="-1" aria-label="Previous period">${icon('left')}</button>
     <div class="p-label"><b>${esc(p.label)}</b><small>${S.settings.periodType} report</small></div>
-    <button class="icon-btn" data-act="period" data-dir="1" aria-label="Next period">›</button>
+    <button class="icon-btn" data-act="period" data-dir="1" aria-label="Next period">${icon('right')}</button>
   </div>
-  <div class="card"><div class="card-head"><h3>Spending by category</h3></div>
-    ${top.length ? `<div class="chart-wrap">${Charts.donut(top, { center: money(totalSpent).replace(/\.\d\d$/, ''), sub: 'spent' })}${Charts.legend(top)}</div>` : '<p class="empty">No spending recorded this period.</p>'}
+  <div class="card pace"><div class="card-head"><h3>Spending pace</h3></div>
+    ${pace.now.length ? `<div class="pace-fig"><span class="big">${num('r-spent', totalSpent)}</span>${pace.last.length ? `<span class="delta ${gap > 0 ? 'up' : 'down'}">${icon('up', 16)}${money(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} than this point last period</span>` : ''}</div>
+    ${Charts.lineChart('pace', { label: 'Running total of spending this period compared with last period', xLabel: (n) => `Day ${n}`, series: [
+      ...(pace.last.length ? [{ name: 'Last period', color: 'var(--muted)', dash: true, points: pace.last }] : []),
+      { name: 'This period', color: 'var(--series-1)', area: true, points: pace.now }] })}` : '<p class="empty">This period hasn\'t started yet.</p>'}
   </div>
-  <div class="card"><div class="card-head"><h3>Planned vs actual</h3></div>
-    ${pva.length ? Charts.plannedVsActual(pva) : '<p class="empty">Plan your budget to see this chart.</p>'}
+  <div class="wide-2col">
+    <div class="card"><div class="card-head"><h3>Spending by category</h3></div>
+      ${top.length ? Charts.ranked(top) : '<p class="empty">No spending recorded this period.</p>'}
+    </div>
+    <div class="card"><div class="card-head"><h3>Planned vs actual</h3></div>
+      ${pva.length ? Charts.plannedVsActual(pva) : '<p class="empty">Plan your budget to see this chart.</p>'}
+    </div>
   </div>
   <div class="wide-2col">
     <div class="card"><div class="card-head"><h3>Zakat paid vs remaining</h3></div>
-      ${o.due > 0 ? `<div class="chart-wrap">${Charts.donut([{ label: 'Paid', value: Math.min(o.paid, o.due), color: 'var(--ok)' }, { label: 'Remaining', value: o.remaining, color: 'var(--gold)' }], { size: 150, thickness: 22, center: `${Math.round((Math.min(o.paid, o.due) / o.due) * 100)}%`, sub: 'paid' })}
-        ${Charts.legend([{ label: 'Paid', value: Math.min(o.paid, o.due), color: 'var(--ok)' }, { label: 'Remaining', value: o.remaining, color: 'var(--gold)' }])}</div>` : '<p class="empty">No Zakat due right now.</p>'}
+      ${o.due > 0 ? `<div class="hawl-ring">${Charts.ring((Math.min(o.paid, o.due) / o.due) * 100, { size: 140, thickness: 13, color: 'var(--gold-mark)', center: `${Math.round((Math.min(o.paid, o.due) / o.due) * 100)}%`, sub: 'paid' })}
+        <div style="flex:1"><div class="zk-line"><span>Paid</span><b>${money(Math.min(o.paid, o.due))}</b></div><div class="zk-line"><span>Remaining</span><b>${money(o.remaining)}</b></div></div></div>` : '<p class="empty">No Zakat due right now.</p>'}
     </div>
     <div class="card"><div class="card-head"><h3>This period at a glance</h3></div>
       ${(() => { const t = budgetTotals(p, sums); return `
@@ -1197,11 +1245,11 @@ VIEWS.reports = () => {
     </div>
   </div>
   <div class="card"><div class="card-head"><h3>Net worth &amp; savings over time</h3></div>
-    ${Charts.lineChart([
-      { name: 'Net worth (assets − liabilities)', color: 'var(--primary)', points: snaps.map((s) => ({ x: s.date, y: s.netWorth })) },
-      { name: 'Sinking funds total', color: 'var(--gold)', points: snaps.map((s) => ({ x: s.date, y: s.savings })) },
-      { name: 'Zakatable wealth', color: '#6366f1', points: snaps.map((s) => ({ x: s.date, y: s.zakatable || 0 })) }
-    ])}
+    ${snaps.length > 1 ? Charts.lineChart('worth', { label: 'Net worth, sinking funds and zakatable wealth over time', xLabel: day, series: [
+      { name: 'Net worth (assets − liabilities)', color: 'var(--series-1)', points: pts('netWorth') },
+      { name: 'Sinking funds total', color: 'var(--series-2)', points: pts('savings') },
+      { name: 'Zakatable wealth', color: 'var(--series-3)', points: pts('zakatable') }
+    ] }) + `<details class="tbl"><summary>Show as a table</summary><div class="table-wrap"><table><tr><th>Date</th><th>Net worth</th><th>Funds</th><th>Zakatable</th></tr>${snaps.slice(-30).reverse().map((s) => `<tr><td>${fmtDate(s.date)}</td><td class="num">${money(s.netWorth)}</td><td class="num">${money(s.savings)}</td><td class="num">${money(s.zakatable || 0)}</td></tr>`).join('')}</table></div></details>` : '<p class="empty">Not enough history yet — a snapshot is saved each day you use the app.</p>'}
     <p class="hint">Net worth comes from Assets &amp; Liabilities on the Zakat tab. A snapshot is stored once per day.</p>
   </div>`;
 };
@@ -1215,6 +1263,7 @@ VIEWS.settings = () => {
   return `
   <h2 style="margin-bottom:10px">Settings</h2>
   ${secure ? '' : `<div class="notice">⚠️ Offline mode and "install" need a secure connection (HTTPS or localhost). The app works here, but it won't load without your computer running. See README → "Full offline on your phone".</div>`}
+  <div class="settings-cols">
   ${syncCardHtml()}
   ${HOOKS.settingsCards.map((f) => f()).join('')}
   <div class="card">
@@ -1231,12 +1280,12 @@ VIEWS.settings = () => {
   <div class="card">
     <div class="card-head"><h3>Backup &amp; data</h3></div>
     <div class="stack">
-      <button class="btn block" data-act="backup-enc">🔒 Encrypted backup to iCloud / Google Drive</button>
-      <button class="btn block ghost" data-act="export-json">⬇ Export full backup (JSON)</button>
-      <label class="btn block ghost" style="cursor:pointer">⬆ Restore from backup (JSON)<input type="file" accept=".json,application/json" data-change="restore-json" hidden></label>
-      <button class="btn block ghost" data-act="export-csv">⬇ Export transactions (CSV)</button>
-      <button class="btn block soft" data-act="import-csv">⇪ Import bank statement (CSV)</button>
-      <button class="btn block soft" data-act="export-ics">📅 Add bills &amp; Zakat date to Calendar</button>
+      <button class="btn block" data-act="backup-enc">${icon('lock', 18)} Encrypted backup to iCloud / Google Drive</button>
+      <button class="btn block ghost" data-act="export-json">${icon('save', 18)} Export full backup (JSON)</button>
+      <label class="btn block ghost" style="cursor:pointer">${icon('upload', 18)} Restore from backup (JSON)<input type="file" accept=".json,application/json" data-change="restore-json" hidden></label>
+      <button class="btn block ghost" data-act="export-csv">${icon('save', 18)} Export transactions (CSV)</button>
+      <button class="btn block soft" data-act="import-csv">${icon('upload', 18)} Import bank statement (CSV)</button>
+      <button class="btn block soft" data-act="export-ics">${icon('calendar', 18)} Add bills &amp; Zakat date to Calendar</button>
     </div>
     <p class="hint">Last backup: <b>${st.lastBackup ? fmtDate(st.lastBackup) : 'never'}</b></p>
     <p class="hint">Your data lives only in this browser on this device (${S.transactions.length} transactions). Export a backup regularly — clearing browser data or uninstalling deletes it. Restore the file on another device to move your budget.</p>
@@ -1248,7 +1297,7 @@ VIEWS.settings = () => {
       <div class="split-row" style="grid-template-columns:1fr 1fr 36px">
         <input value="${esc(r.pattern)}" data-change="rule-pattern" data-id="${r.id}" aria-label="Pattern">
         <select data-change="rule-cat" data-id="${r.id}">${catOptions(r.categoryId, { includeNone: false })}</select>
-        <button class="icon-btn" data-act="del-rule" data-id="${r.id}" aria-label="Delete rule">✕</button>
+        <button class="icon-btn" data-act="del-rule" data-id="${r.id}" aria-label="Delete rule">${icon('close', 18)}</button>
       </div>`).join('') : '<p class="muted">Rules are created when you categorise transactions during a CSV import.</p>'}
     <p class="hint">If a transaction description contains the pattern text, it gets that category on import.</p>
   </div>
@@ -1256,7 +1305,8 @@ VIEWS.settings = () => {
     <div class="card-head"><h3>Danger zone</h3></div>
     <button class="btn danger block" data-act="reset-all">Erase all data &amp; start fresh</button>
   </div>
-  <p class="disclaimer" style="text-align:center">Amanah Budget v${APP_VERSION} · 100% offline · no accounts, no tracking, no fees.</p>`;
+  </div>
+  <p class="disclaimer" style="text-align:center">Qist Budget v${APP_VERSION} · 100% offline · no accounts, no tracking, no fees.</p>`;
 };
 VIEWS.settingsMount = async () => {
   const el = $('#persist-status'); if (!el || !navigator.storage?.persisted) return;
@@ -1267,7 +1317,7 @@ VIEWS.settingsMount = async () => {
 async function exportJSON() {
   const data = await DB.dumpAll();
   const payload = { app: 'amanah-budget', version: 1, appVersion: APP_VERSION, exported: new Date().toISOString(), data };
-  download(`amanah-budget-backup-${today()}.json`, JSON.stringify(payload, null, 1));
+  download(`qist-budget-backup-${today()}.json`, JSON.stringify(payload, null, 1));
   S.settings.lastBackup = today(); saveSettings();
   toast('Backup downloaded');
 }
@@ -1280,7 +1330,7 @@ async function restoreJSON(file) {
       if (!pass) return;
       try { payload = await decryptBackup(payload, pass); } catch (e) { throw new Error('Wrong passphrase, or the file is damaged'); }
     }
-    if (payload.app !== 'amanah-budget' || !payload.data) throw new Error('Not an Amanah Budget backup');
+    if (payload.app !== 'amanah-budget' || !payload.data) throw new Error('Not a Qist Budget backup');
     const n = payload.data.transactions?.length || 0;
     if (!confirm(`Restore backup from ${payload.exported?.slice(0, 10) || 'unknown date'} (${n} transactions)? This REPLACES everything currently in the app.`)) return;
     if (Sync.isOn() && !confirm('Sync is on: this restore will also replace the budget on your other synced devices. Continue?')) return;
@@ -1300,7 +1350,7 @@ function exportCSV() {
         ((t.type === 'income' ? 1 : -1) * s.amount / 100).toFixed(2), q(t.notes), t.id].join(','));
     }
   }
-  download(`amanah-transactions-${today()}.csv`, lines.join('\n'), 'text/csv');
+  download(`qist-transactions-${today()}.csv`, lines.join('\n'), 'text/csv');
   toast('CSV exported');
 }
 
@@ -1444,16 +1494,16 @@ function remindersHtml() {
   }
   const h = hawlInfo();
   if (h.start && h.daysLeft <= 30) {
-    lines.push(`<div class="due-item"><span><b>🌙 Zakat due</b><small><span class="pill ${h.daysLeft < 0 ? 'dup' : 'maybe'}">${dueLabel(h.daysLeft)}</span> ${fmtDate(h.due)} · ${esc(hijri(h.due))}</small></span><button class="btn sm gold" data-act="go-zakat">View</button></div>`);
+    lines.push(`<div class="due-item"><span><b>Zakat due</b><small><span class="pill ${h.daysLeft < 0 ? 'dup' : 'maybe'}">${dueLabel(h.daysLeft)}</span> ${fmtDate(h.due)} · ${esc(hijri(h.due))}</small></span><button class="btn sm gold" data-act="go-zakat">View</button></div>`);
   }
   const lb = S.settings.lastBackup; const since = lb ? daysBetween(lb, today()) : null;
   if (S.transactions.length >= 20 && (since === null || since > 30)) {
-    lines.push(`<div class="due-item"><span><b>💾 Back up your budget</b><small>${since === null ? 'No backup yet' : `Last backup ${since} days ago`}</small></span><button class="btn sm soft" data-act="backup-enc">Back up</button></div>`);
+    lines.push(`<div class="due-item"><span><b>Back up your budget</b><small>${since === null ? 'No backup yet' : `Last backup ${since} days ago`}</small></span><button class="btn sm soft" data-act="backup-enc">Back up</button></div>`);
   }
   const empty = S.schedules.length
     ? '<p class="muted" style="margin:0">Nothing due in the next 7 days.</p>'
     : '<p class="muted" style="margin:0">Add your bills, rent, salary and subscriptions to get reminders and auto-entries.</p>';
-  return `<div class="card"><div class="card-head"><h3>🔔 Coming up</h3><button class="link-btn" style="padding:0" data-act="go-bills">Bills &amp; recurring ›</button></div>${lines.join('') || empty}</div>`;
+  return `<div class="card"><div class="card-head"><h3>Coming up</h3><button class="link-btn" style="padding:0" data-act="go-bills">Bills &amp; recurring ${icon('right', 16)}</button></div>${lines.join('') || empty}</div>`;
 }
 
 VIEWS.bills = () => {
@@ -1467,7 +1517,7 @@ VIEWS.bills = () => {
   });
   return `
   <div class="row between" style="margin-bottom:10px">
-    <div class="row"><button class="icon-btn" data-act="go-budget" aria-label="Back">‹</button><h2>Bills &amp; recurring</h2></div>
+    <div class="row"><button class="icon-btn" data-act="go-budget" aria-label="Back">${icon('left')}</button><h2>Bills &amp; recurring</h2></div>
     <button class="btn sm soft" data-act="add-sched">+ Add</button>
   </div>
   <div class="grid2" style="margin-bottom:12px">
@@ -1475,10 +1525,10 @@ VIEWS.bills = () => {
     <div class="stat"><div class="lbl">Recurring in / month</div><div class="val" style="color:var(--ok)">${money(Math.round(monthlyIn))}</div></div>
   </div>
   <div class="row wrap" style="margin-bottom:12px">
-    <button class="btn sm ghost" data-act="export-ics">📅 Add to Calendar</button>
-    <button class="btn sm ghost" data-act="plan-recurring">↻ Plan ${esc(curPeriod().label)} from these</button>
+    <button class="btn sm ghost" data-act="export-ics">${icon('calendar', 18)} Add to Calendar</button>
+    <button class="btn sm ghost" data-act="plan-recurring">${icon('repeat', 18)} Plan ${esc(curPeriod().label)} from these</button>
   </div>
-  ${list.map((s) => {
+  <div class="bills">${list.map((s) => {
     const ended = isEnded(s); const d = daysBetween(today(), nextDue(s));
     return `<div class="card" style="padding:12px;${!s.active || ended ? 'opacity:.55' : ''}">
       <div class="row between"><button class="cat-name" data-act="edit-sched" data-id="${s.id}" style="padding:0"><span class="nm">${esc(s.name)}</span>${s.autoPost ? '<span class="tag">Auto</span>' : '<span class="tag z">Bill</span>'}</button>
@@ -1487,7 +1537,7 @@ VIEWS.bills = () => {
         <span>${!s.active ? 'Paused' : ended ? 'Ended' : `<span class="pill ${dueCls(d)}">${dueLabel(d)}</span> ${fmtDate(nextDue(s), { day: 'numeric', month: 'short' })}`}</span></div>
       ${s.active && !ended && !s.autoPost ? `<div class="row" style="margin-top:10px"><button class="btn sm soft" data-act="pay-sched" data-id="${s.id}">${s.type === 'income' ? '✓ Received' : '✓ Mark paid'}</button><button class="btn sm ghost" data-act="skip-sched" data-id="${s.id}">Skip this one</button></div>` : ''}
     </div>`;
-  }).join('') || '<div class="card"><p class="empty">No bills or recurring items yet. Add rent, salary, phone, insurance, subscriptions…</p></div>'}
+  }).join('') || '<div class="card"><p class="empty">No bills or recurring items yet. Add rent, salary, phone, insurance, subscriptions…</p></div>'}</div>
   <p class="hint"><b>Bill</b> = reminds you, then you tap "Mark paid" (good for amounts that vary, like electricity). <b>Auto</b> = added to your transactions automatically on the due date (good for fixed amounts like salary or rent).</p>`;
 };
 
@@ -1563,7 +1613,7 @@ function buildICS() {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const alarm = (days, text) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc2(text)}`,
     `TRIGGER:${days === 0 ? 'PT9H' : `-PT${days * 24 - 9}H`}`, 'END:VALARM'];
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Amanah Budget//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Amanah Budget'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Qist Budget//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Qist Budget'];
   for (const s of S.schedules) {
     if (!s.active || isEnded(s)) continue;
     const start = nextDue(s); const day = +start.slice(8);
@@ -1572,7 +1622,7 @@ function buildICS() {
     if (s.endDate && rule) rule += `;UNTIL=${d(s.endDate)}`;
     const title = `${s.type === 'income' ? '💰' : '🧾'} ${s.name} – ${money(s.amount)}`;
     L.push('BEGIN:VEVENT', `UID:sched-${s.id}@amanah-budget`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(start)}`, `DTEND;VALUE=DATE:${d(addDays(start, 1))}`,
-      ...(rule ? [`RRULE:${rule}`] : []), `SUMMARY:${esc2(title)}`, `DESCRIPTION:${esc2(`${catName(s.categoryId)} · open Amanah Budget to mark it ${s.type === 'income' ? 'received' : 'paid'}`)}`,
+      ...(rule ? [`RRULE:${rule}`] : []), `SUMMARY:${esc2(title)}`, `DESCRIPTION:${esc2(`${catName(s.categoryId)} · open Qist Budget to mark it ${s.type === 'income' ? 'received' : 'paid'}`)}`,
       'TRANSP:TRANSPARENT', ...alarm(+s.remindDays || 0, title), 'END:VEVENT');
   }
   const h = hawlInfo();
@@ -1592,7 +1642,7 @@ function exportICS() {
   const ics = buildICS();
   const count = (ics.match(/BEGIN:VEVENT/g) || []).length;
   if (!count) return toast('Add bills, reminders or your Hawl date first');
-  const file = new File([ics], 'amanah-reminders.ics', { type: 'text/calendar' });
+  const file = new File([ics], 'qist-reminders.ics', { type: 'text/calendar' });
   openModal(`${modalHead('Add reminders to Calendar')}
     <p style="margin-top:0">${count} reminder${count === 1 ? '' : 's'} ready: your bills, check-in reminders${S.settings.hawlStart ? ' and your Zakat due date' : ''}. Your phone's Calendar will alert you, even with no internet.</p>
     <div class="stack">
@@ -1601,8 +1651,8 @@ function exportICS() {
     </div>
     <p class="hint">iPhone: if "Open in Calendar" doesn't offer "Add All", use Share file → Save to Files, then tap the file in the Files app. After changing bills, export again — events update rather than duplicate in most calendars.</p>`, {
     onMount(m) {
-      $('#ics-dl', m).onclick = () => { download('amanah-reminders.ics', ics, 'text/calendar'); };
-      $('#ics-share', m) && ($('#ics-share', m).onclick = () => navigator.share({ files: [file], title: 'Amanah Budget reminders' }).catch(() => {}));
+      $('#ics-dl', m).onclick = () => { download('qist-reminders.ics', ics, 'text/calendar'); };
+      $('#ics-share', m) && ($('#ics-share', m).onclick = () => navigator.share({ files: [file], title: 'Qist Budget reminders' }).catch(() => {}));
     }
   });
 }
@@ -1732,7 +1782,7 @@ function encBackupModal() {
         $('#e-go', m).disabled = true; $('#e-go', m).textContent = 'Encrypting…';
         const data = await DB.dumpAll();
         const enc = await encryptBackup({ app: 'amanah-budget', version: 1, appVersion: APP_VERSION, exported: new Date().toISOString(), data }, p1);
-        const text = JSON.stringify(enc); const name = `amanah-backup-${today()}.amanah.json`;
+        const text = JSON.stringify(enc); const name = `qist-backup-${today()}.qist.json`;
         const file = new File([text], name, { type: 'application/json' });
         S.settings.lastBackup = today(); await saveSettings();
         $('#e-act', m).innerHTML = '';
@@ -1741,7 +1791,7 @@ function encBackupModal() {
           <div class="stack">${canShare ? '<button class="btn block" id="e-share">Save to iCloud Drive / Google Drive…</button>' : ''}
           <button class="btn block ${canShare ? 'ghost' : ''}" id="e-dl">⬇ Download file</button></div>
           <p class="hint">In the share sheet choose <b>Save to Files → iCloud Drive</b> (iPhone) or <b>Drive</b> (Android). To restore: Settings → Restore from backup, pick the file and enter the passphrase.</p>`;
-        $('#e-share', m) && ($('#e-share', m).onclick = () => navigator.share({ files: [file], title: 'Amanah Budget backup' }).then(() => toast('Backup saved')).catch(() => {}));
+        $('#e-share', m) && ($('#e-share', m).onclick = () => navigator.share({ files: [file], title: 'Qist Budget backup' }).then(() => toast('Backup saved')).catch(() => {}));
         $('#e-dl', m).onclick = () => { download(name, text); toast('Backup downloaded'); };
         rerender();
       };
@@ -1795,7 +1845,7 @@ function syncStatusHtml() {
 
 function syncCardHtml() {
   if (!Sync.isOn()) return `<div class="card">
-    <div class="card-head"><h3>🔄 Sync &amp; notifications</h3></div>
+    <div class="card-head"><h3>Sync &amp; notifications</h3></div>
     <p style="margin-top:0">Keep this budget in step across your phones (and your family's), and get bill &amp; Zakat reminders as notifications. Uses your own free Cloudflare sync server.</p>
     <label class="field"><span>Sync server address</span><input id="sync-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://amanah-sync.yourname.workers.dev" value="${esc(Sync.lastUrl())}"></label>
     <div class="stack"><button class="btn block" data-act="sync-create">Start syncing from this device</button><button class="btn block ghost" data-act="sync-join">Join with a sync code</button></div>
@@ -1803,10 +1853,10 @@ function syncCardHtml() {
   </div>`;
   const c = Sync.config(); const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   return `<div class="card">
-    <div class="card-head"><h3>🔄 Sync &amp; notifications</h3></div>
+    <div class="card-head"><h3>Sync &amp; notifications</h3></div>
     <div id="sync-status">${syncStatusHtml()}</div>
     <div class="stat" style="margin:10px 0"><div class="lbl">Sync code — enter it on your other devices</div><div class="val" id="sync-code" style="letter-spacing:.05em">•••••-•••••-•••••-•••••-•••••</div></div>
-    <div class="row wrap"><button class="btn sm ghost" data-act="sync-show">Show</button><button class="btn sm ghost" data-act="sync-copy">Copy</button><button class="btn sm soft" data-act="sync-now">⟳ Sync now</button></div>
+    <div class="row wrap"><button class="btn sm ghost" data-act="sync-show">Show</button><button class="btn sm ghost" data-act="sync-copy">Copy</button><button class="btn sm soft" data-act="sync-now">${icon('sync', 16)} Sync now</button></div>
     <p class="hint">Keep this code private and safe: it unlocks your budget. Data is encrypted with it on your phone before upload, so the server can't read it.</p>
     <div class="divider"></div>
     <div class="toggle"><div class="t-text"><b>Notifications on this device</b><small>Bill reminders and your Zakat due date${ios ? '. iPhone: open the app from its Home Screen icon (iOS 16.4+)' : ''}.</small></div>${switchHtml('data-change="notify-toggle"', Sync.notifyOn())}</div>
@@ -1831,7 +1881,7 @@ function buildReminders() {
       out.push({
         id: `s-${s.id}-${d}`, at,
         title: names ? `${inc ? '💰' : '🧾'} ${s.name} ${inc ? 'expected' : 'due'} ${when(rd)}` : (inc ? `💰 Income expected ${when(rd)}` : `🧾 A bill is due ${when(rd)}`),
-        body: names ? `${money(s.amount)} · ${fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Open Amanah Budget for details'
+        body: names ? `${money(s.amount)} · ${fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Open Qist Budget for details'
       });
     }
   }
@@ -1840,7 +1890,7 @@ function buildReminders() {
     const o = zakatOwed();
     for (const before of [7, 0]) {
       const at = at9(h.due, before); if (at < now - 3600e3) continue;
-      out.push({ id: `z-${h.due}-${before}`, at, title: `🌙 Zakat due ${when(before)}`, body: names && o.due ? `≈ ${money(o.due)} · your Hawl completes ${fmtDate(h.due)}` : 'Your Hawl is completing — open Amanah Budget' });
+      out.push({ id: `z-${h.due}-${before}`, at, title: `🌙 Zakat due ${when(before)}`, body: names && o.due ? `≈ ${money(o.due)} · your Hawl completes ${fmtDate(h.due)}` : 'Your Hawl is completing — open Qist Budget' });
     }
   }
   for (const f of HOOKS.reminders) out.push(...f(now));
@@ -1913,6 +1963,7 @@ function bindGlobal() {
     if (e.target.matches('input.amt')) { const c = toCents(e.target.value); e.target.value = centsInput(c); }
   });
   $$('.tabbar button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+  new ResizeObserver(moveIndicator).observe($('.tabbar'));
   $('#settingsBtn').onclick = () => go('settings');
   $('#themeBtn').onclick = async () => {
     const curDark = document.documentElement.dataset.theme === 'dark';

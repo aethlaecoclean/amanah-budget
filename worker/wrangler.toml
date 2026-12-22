@@ -1,4 +1,4 @@
-# Amanah Budget sync & notification server (Cloudflare Workers, free plan)
+# Qist Budget sync & notification server (Cloudflare Workers, free plan)
 name = "amanah-sync"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
@@ -24,3 +24,13 @@ crons = ["*/15 * * * *"]
 # Optional: only accept requests from your app's address
 # [vars]
 # ALLOWED_ORIGIN = "https://aethlaecoclean.github.io"
+
+# Pull request builds deploy a separate preview copy of this server. It gets its own empty
+# storage, so it never touches the real synced data. Used by "wrangler preview" only.
+[[previews.durable_objects.bindings]]
+name = "VAULT"
+class_name = "Vault"
+
+[[previews.durable_objects.bindings]]
+name = "PUSH"
+class_name = "PushHub"
