@@ -13,7 +13,7 @@ import * as Trips from './trips.js';
 import { icon } from './icons.js';
 import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.2.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;

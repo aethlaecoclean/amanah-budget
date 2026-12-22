@@ -27,7 +27,7 @@ Every future change pushed to the GitHub repo redeploys the Worker automatically
 
 ## Turn on sign-up
 
-Sign-in stays off until you add the keys for at least one method. **As soon as the first pair is saved, the app asks everyone to sign in**, so test it yourself straight away.
+Sign-in needs two things: the keys below for each method, and `SIGN_IN` in both `wrangler.toml` files. Set it to `"google,email"`, or just one of them, once the keys are saved and Google is published. **When that change deploys, the app asks everyone to sign in**, so test it yourself straight away.
 
 Add keys in Cloudflare under **Workers & Pages → amanah-sync → Settings → Variables and Secrets → Add**. Always pick type **Secret** (plain variables are wiped by the next deploy), then tap **Deploy**. Never put these keys in this repository.
 
@@ -56,7 +56,7 @@ Add keys in Cloudflare under **Workers & Pages → amanah-sync → Settings → 
 If you change what the app or server stores, update `privacy.html` to match. If the app moves to a new address, change `APP_URLS` in both `wrangler.toml` files.
 
 ### Limits built in
-A code works once, for 10 minutes, on the device that asked for it, with 5 tries. Each address gets 5 codes an hour, each internet connection 20 an hour, and the server sends 280 a day at most, so it can't go over Brevo's free allowance. To switch sign-in off again, delete the secrets.
+A code works once, for 10 minutes, on the device that asked for it, with 5 tries. Each address gets 5 codes an hour, each internet connection 20 an hour, and the server sends 280 a day at most, so it can't go over Brevo's free allowance. To switch sign-in off again, set `SIGN_IN` back to `"off"`.
 
 ## Optional: lock it to your app
 In the Worker's **Settings → Variables and Secrets**, add a **Secret** named `ALLOWED_ORIGIN` with the value `https://aethlaecoclean.github.io`. Browsers on other websites can then no longer use your server.

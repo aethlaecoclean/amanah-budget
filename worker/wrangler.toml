@@ -28,6 +28,9 @@ new_sqlite_classes = ["Accounts"]
 # Where Google may send people back to after signing in (comma-separated, exact addresses).
 # Keys and passwords are NOT kept here: add those in Cloudflare as type "Secret" (see worker/README.md).
 [vars]
+# Which ways to sign in are switched on: "google,email", just one of them, or "off".
+# Anything but "off" locks the app until people sign in.
+SIGN_IN = "off"
 APP_URLS = "https://aethlaecoclean.github.io/amanah-budget/"
 
 # Check for due reminders every 15 minutes

@@ -7,7 +7,7 @@
 // Settings (Cloudflare → amanah-sync → Settings → Variables and Secrets, type "Secret"):
 //   BREVO_API_KEY + MAIL_FROM               turn on email codes
 //   GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET turn on "Continue with Google"
-// Until at least one pair is set, sign-in is off and the app and sync work as they did before.
+// Until at least one pair is set and SIGN_IN allows it, sign-in is off and the app and sync work as they did before.
 
 import { b64u, unb64u, json } from './util.js';
 
@@ -21,10 +21,14 @@ const PER_ADDRESS_HOUR = 5;
 const PER_IP_HOUR = 20;
 const PER_DAY_TOTAL = 280;     // stay inside Brevo's free 300 emails a day
 
-export const methods = (env) => ({
-  google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
-  email: !!(env.BREVO_API_KEY && env.MAIL_FROM)
-});
+// SIGN_IN in wrangler.toml says which methods are switched on: "google,email", just one, or "off".
+export const methods = (env) => {
+  const on = String(env.SIGN_IN ?? 'google,email').split(',').map((x) => x.trim());
+  return {
+    google: on.includes('google') && !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+    email: on.includes('email') && !!(env.BREVO_API_KEY && env.MAIL_FROM)
+  };
+};
 export const authOn = (env) => { const m = methods(env); return m.google || m.email; };
 
 const random = (n = 32) => b64u(crypto.getRandomValues(new Uint8Array(n)));

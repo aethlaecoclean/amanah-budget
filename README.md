@@ -95,7 +95,7 @@ Browsers can delete stored data if you clear site data, uninstall the app, or (o
 
 ## 6. Updating the app
 
-If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.1.1`). Then open the app twice on each device: once to download the new version, and once to use it.
+If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.2.1`). Then open the app twice on each device: once to download the new version, and once to use it.
 
 ---
 
@@ -108,7 +108,7 @@ If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.1.1`).
 - **What sign-in protects:** it controls who can open the app and use the sync server. It doesn't encrypt what's saved on the device itself, so keep a screen lock on your phone.
 - Sign out, sign out everywhere and delete your account are under **Settings → Your account**.
 
-Sign-in is switched on by adding keys to the server: see **[worker/README.md](worker/README.md)**. Until then the app opens without it.
+Sign-in is switched on by the server's `SIGN_IN` setting: see **[worker/README.md](worker/README.md)**. Until then the app opens without it.
 
 ---
 
