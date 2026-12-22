@@ -1,4 +1,4 @@
-# Amanah sync server
+# Qist Budget sync server
 
 A small Cloudflare Worker (free plan) that does two jobs:
 - **Encrypted sync.** It stores budget records that the app has already encrypted, so it can't read them.

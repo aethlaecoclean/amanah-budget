@@ -204,7 +204,7 @@ export async function enableNotifications() {
     throw new Error(ios ? 'On iPhone, add the app to your Home Screen first (iOS 16.4 or later), then open it from the icon and try again.' : 'This browser does not support notifications.');
   }
   const perm = await Notification.requestPermission(); // must run first, inside the tap
-  if (perm !== 'granted') throw new Error('Notifications are blocked. Allow them for Amanah in your phone\'s Settings → Notifications.');
+  if (perm !== 'granted') throw new Error('Notifications are blocked. Allow them for Qist Budget in your phone\'s Settings → Notifications.');
   await ensureKeys();
   const reg = await navigator.serviceWorker.ready;
   const { key } = await fetch(cfg.url + '/v1/push/key').then((r) => r.json());

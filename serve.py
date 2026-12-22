@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Amanah Budget local server.
+Qist Budget local server.
 
   python serve.py                      # http://localhost:8080 (+ prints your Wi-Fi address)
   python serve.py --port 9000
@@ -46,7 +46,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Serve Amanah Budget on your home network")
+    ap = argparse.ArgumentParser(description="Serve Qist Budget on your home network")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--https", action="store_true", help="serve over HTTPS (needs --cert and --key)")
     ap.add_argument("--cert", default="cert.pem")
@@ -65,7 +65,7 @@ def main():
         scheme = "https"
 
     ip = lan_ip()
-    print("\n  Amanah Budget is running\n")
+    print("\n  Qist Budget is running\n")
     print(f"  On this computer:   {scheme}://localhost:{args.port}")
     if ip:
         print(f"  On your phone:      {scheme}://{ip}:{args.port}   (same Wi-Fi)")

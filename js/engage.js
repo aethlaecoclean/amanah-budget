@@ -1,4 +1,4 @@
-// Amanah Budget v2 — Home, insights, streaks & badges, reminders, and the offline assistant.
+// Qist Budget v2 — Home, insights, streaks & badges, reminders, and the offline assistant.
 // Everything here runs on the device. Nothing typed into the assistant leaves the phone.
 import {
   S, VIEWS, ACTIONS, CHANGES, HOOKS, catMap, periodFor, planned, setPlanned, sumsInRange, catState, budgetTotals,
@@ -8,6 +8,9 @@ import {
 } from './app.js';
 import { $, $$, uid, money, toCents, esc, parseISO, today, addDays, addMonths, daysBetween, fmtDate, hijri, debounce } from './utils.js';
 import * as CSV from './csv.js';
+import { icon } from './icons.js';
+import { num, reduceMotion } from './motion.js';
+import { flowHtml, mountFlow, pulse } from './flow.js';
 
 // ====================================================================
 // Small helpers
@@ -15,7 +18,6 @@ import * as CSV from './csv.js';
 const NAME_KEY = 'amanah-name';
 const getName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } };
 const setName = (n) => { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* ignore */ } };
-const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz = (ms = 12) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* ignore */ } };
 const nowPeriod = () => periodFor(S.settings.periodType, today());
 const expenseCats = () => S.categories.filter((c) => !isIncomeCat(c));
@@ -33,7 +35,7 @@ function hijriMonth(dateStr) {
 
 function greeting() {
   const h = new Date().getHours();
-  const icon = h < 5 ? '🌙' : h < 12 ? '🌅' : h < 17 ? '☀️' : h < 20 ? '🌇' : '🌙';
+  const icon = h < 5 ? 'zakat' : h < 12 ? 'sunrise' : h < 17 ? 'sun' : h < 20 ? 'sunset' : 'zakat';
   return { icon, text: 'Assalamu alaikum' };
 }
 
@@ -53,22 +55,6 @@ export function safeToSpend() {
   const daysLeft = Math.max(1, daysBetween(today(), p.end) + 1);
   const elapsedPct = Math.min(100, ((days - daysLeft + 1) / days) * 100);
   return { p, pool, perDay: Math.floor(pool / daysLeft), daysLeft, pl, spent, spentPct: pl > 0 ? (spent / pl) * 100 : 0, elapsedPct };
-}
-
-function ringSvg(spentPct, elapsedPct) {
-  const R1 = 52, R2 = 40, C1 = 2 * Math.PI * R1, C2 = 2 * Math.PI * R2;
-  const tone = spentPct > 100 ? 'var(--over)' : spentPct > elapsedPct + 10 ? 'var(--warn)' : 'var(--ok)';
-  const s = Math.min(100, spentPct);
-  return `<svg class="ring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
-    <circle cx="60" cy="60" r="${R1}" fill="none" stroke="var(--ring-track)" stroke-width="8"/>
-    <circle class="ring-arc" cx="60" cy="60" r="${R1}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="8" stroke-linecap="round"
-      stroke-dasharray="${(elapsedPct / 100) * C1} ${C1}" transform="rotate(-90 60 60)"/>
-    <circle cx="60" cy="60" r="${R2}" fill="none" stroke="var(--ring-track)" stroke-width="10"/>
-    <circle class="ring-arc" cx="60" cy="60" r="${R2}" fill="none" stroke="${tone}" stroke-width="10" stroke-linecap="round"
-      stroke-dasharray="${(s / 100) * C2} ${C2}" transform="rotate(-90 60 60)"/>
-    <text x="60" y="58" text-anchor="middle" class="ring-big">${Math.round(spentPct)}%</text>
-    <text x="60" y="74" text-anchor="middle" class="ring-small">spent</text>
-  </svg>`;
 }
 
 // ====================================================================
@@ -100,10 +86,10 @@ export function insights() {
   const out = []; const st = S.settings; const p = nowPeriod(); const sums = sumsInRange(p.start, p.end);
   const t = budgetTotals(p, sums); const sts = safeToSpend(); const add = (o) => out.push(o);
 
-  if (!t.plIncome) add({ id: `noinc-${p.key}`, icon: '💼', tone: 'info', title: 'Start with your income', text: `Plan what you expect to earn in ${p.label}, then give every dollar a job.`, actions: [['Plan income', 'go-budget']] });
-  else if (t.left > 0) add({ id: `left-${p.key}`, icon: '🧩', tone: 'info', title: `${money(t.left)} still needs a job`, text: 'Assign it to savings, Sadaqah, a sinking fund or a goal until Left to Budget hits $0.', actions: [['Assign it', 'go-budget']] });
-  else if (t.left < 0) add({ id: `over-${p.key}`, icon: '⚖️', tone: 'warn', title: `Planned ${money(-t.left)} more than income`, text: 'Trim a category or two so your plan balances.', actions: [['Fix plan', 'go-budget']] });
-  else add({ id: `zero-${p.key}`, icon: '✨', tone: 'good', title: 'Every dollar has a job', text: `Your ${p.label} plan is perfectly zero-based. MashaAllah!` });
+  if (!t.plIncome) add({ id: `noinc-${p.key}`, icon: 'income', tone: 'info', title: 'Start with your income', text: `Plan what you expect to earn in ${p.label}, then give every dollar a job.`, actions: [['Plan income', 'go-budget']] });
+  else if (t.left > 0) add({ id: `left-${p.key}`, icon: 'puzzle', tone: 'info', title: `${money(t.left)} still needs a job`, text: 'Assign it to savings, Sadaqah, a sinking fund or a goal until Left to Budget hits $0.', actions: [['Assign it', 'go-budget']] });
+  else if (t.left < 0) add({ id: `over-${p.key}`, icon: 'scale', tone: 'warn', title: `Planned ${money(-t.left)} more than income`, text: 'Trim a category or two so your plan balances.', actions: [['Fix plan', 'go-budget']] });
+  else add({ id: `zero-${p.key}`, icon: 'spark', tone: 'good', title: 'Every dollar has a job', text: `Your ${p.label} plan is perfectly zero-based. MashaAllah!` });
 
   // Pace alerts
   const elapsed = sts.elapsedPct / 100; let warned = 0;
@@ -111,13 +97,13 @@ export function insights() {
     if (c.rollover) continue;
     const s = catState(c, p, sums); if (s.pl <= 0) continue;
     const used = s.actual / s.pl; const daysLeft = sts.daysLeft;
-    if (s.remaining < 0) { add({ id: `catover-${p.key}-${c.id}`, icon: '🔴', tone: 'bad', title: `${c.name} is over by ${money(-s.remaining)}`, text: 'Move money in from another category to cover it.', actions: [['Ask Amanah', 'ask', `move ${(-s.remaining / 100).toFixed(2)} to ${c.name}`]] }); warned++; }
-    else if (used >= 0.85 && elapsed < 0.75 && s.actual > 0) { add({ id: `catpace-${p.key}-${c.id}`, icon: '🟠', tone: 'warn', title: `${c.name}: ${Math.round(used * 100)}% used`, text: `${money(s.remaining)} left with ${daysLeft} day${daysLeft === 1 ? '' : 's'} to go — about ${money(Math.floor(s.remaining / daysLeft))} a day.` }); warned++; }
+    if (s.remaining < 0) { add({ id: `catover-${p.key}-${c.id}`, icon: 'alert', tone: 'bad', title: `${c.name} is over by ${money(-s.remaining)}`, text: 'Move money in from another category to cover it.', actions: [['Ask Qist', 'ask', `move ${(-s.remaining / 100).toFixed(2)} to ${c.name}`]] }); warned++; }
+    else if (used >= 0.85 && elapsed < 0.75 && s.remaining > 0) { add({ id: `catpace-${p.key}-${c.id}`, icon: 'warn', tone: 'warn', title: `${c.name}: ${Math.round(used * 100)}% used`, text: `${money(s.remaining)} left with ${daysLeft} day${daysLeft === 1 ? '' : 's'} to go — about ${money(Math.floor(s.remaining / daysLeft))} a day.` }); warned++; }
     if (warned >= 3) break;
   }
   if (!warned && sts.pl > 0 && elapsed > 0.25) {
     const diff = sts.elapsedPct - sts.spentPct;
-    if (diff > 5) add({ id: `pace-${p.key}-${today()}`, icon: '🌿', tone: 'good', title: "You're ahead of pace", text: `${Math.round(sts.elapsedPct)}% of ${p.label} has passed but you've only used ${Math.round(sts.spentPct)}% of everyday spending.` });
+    if (diff > 5) add({ id: `pace-${p.key}-${today()}`, icon: 'leaf', tone: 'good', title: "You're ahead of pace", text: `${Math.round(sts.elapsedPct)}% of ${p.label} has passed but you've only used ${Math.round(sts.spentPct)}% of everyday spending.` });
   }
 
   // Unusual spending vs previous 3 periods
@@ -126,43 +112,43 @@ export function insights() {
   for (const c of expenseCats()) {
     const cur = (sums.get(c.id)?.spent || 0); if (cur < 5000) continue;
     const avg = hist.reduce((a, m) => a + (m.get(c.id)?.spent || 0), 0) / 3;
-    if (avg > 0 && cur > avg * 1.4) { add({ id: `unusual-${p.key}-${c.id}`, icon: '📈', tone: 'warn', title: `${c.name} is up ${pct(cur - avg, avg)}%`, text: `${money(cur)} so far vs a usual ${money(Math.round(avg))}.` }); break; }
+    if (avg > 0 && cur > avg * 1.4) { add({ id: `unusual-${p.key}-${c.id}`, icon: 'up', tone: 'warn', title: `${c.name} is up ${pct(cur - avg, avg)}%`, text: `${money(cur)} so far vs a usual ${money(Math.round(avg))}.` }); break; }
   }
 
   // Subscriptions hiding in transactions
   for (const sub of detectSubscriptions()) {
-    add({ id: `sub-${sub.key}`, icon: '🔁', tone: 'info', title: `Looks like a monthly bill: ${sub.last.merchant}`, text: `About ${money(sub.amount)} every month. Track it as a bill to get reminders.`, actions: [['Add as bill', 'add-sub', sub.key]] });
+    add({ id: `sub-${sub.key}`, icon: 'repeat', tone: 'info', title: `Looks like a monthly bill: ${sub.last.merchant}`, text: `About ${money(sub.amount)} every month. Track it as a bill to get reminders.`, actions: [['Add as bill', 'add-sub', sub.key]] });
   }
 
   // Uncategorised
   const unc = S.transactions.filter((x) => x.splits.some((s) => !s.categoryId)).length;
-  if (unc) add({ id: `unc-${unc}`, icon: '🏷️', tone: 'info', title: `${unc} transaction${unc === 1 ? ' needs' : 's need'} a category`, text: 'Categorise them so your budget and reports stay accurate.', actions: [['Review', 'review-unc']] });
+  if (unc) add({ id: `unc-${unc}`, icon: 'tag', tone: 'info', title: `${unc} transaction${unc === 1 ? ' needs' : 's need'} a category`, text: 'Categorise them so your budget and reports stay accurate.', actions: [['Review', 'review-unc']] });
 
   // Zakat
   const z = zakatCalc(); const h = hawlInfo();
-  if (!z.nisab) add({ id: 'nisab', icon: '🌙', tone: 'info', title: 'Set the Nisab to track Zakat', text: "Enter today's gold or silver price once and Amanah will watch your Hawl for you.", actions: [['Set Nisab', 'go-zakat']] });
-  else if (z.above && !h.start) add({ id: `hawlstart-${today().slice(0, 7)}`, icon: '🌙', tone: 'good', title: 'Your wealth has reached the Nisab', text: `Net zakatable wealth is ${money(z.net)}. Start your Hawl today to know exactly when Zakat is due.`, actions: [['Start Hawl today', 'start-hawl']] });
+  if (!z.nisab) add({ id: 'nisab', icon: 'zakat', tone: 'info', title: 'Set the Nisab to track Zakat', text: "Enter today's gold or silver price once and Qist will watch your Hawl for you.", actions: [['Set Nisab', 'go-zakat']] });
+  else if (z.above && !h.start) add({ id: `hawlstart-${today().slice(0, 7)}`, icon: 'zakat', tone: 'good', title: 'Your wealth has reached the Nisab', text: `Net zakatable wealth is ${money(z.net)}. Start your Hawl today to know exactly when Zakat is due.`, actions: [['Start Hawl today', 'start-hawl']] });
   const o = zakatOwed();
-  if (h.start && h.daysLeft <= 0 && o.remaining > 0) add({ id: `zrem-${h.cycle}`, icon: '🤲', tone: 'warn', title: `${money(o.remaining)} Zakat still to pay`, text: `Your Hawl completed on ${fmtDate(h.due)}.`, actions: [['Record payment', 'add-payment-z']] });
+  if (h.start && h.daysLeft <= 0 && o.remaining > 0) add({ id: `zrem-${h.cycle}`, icon: 'giving', tone: 'warn', title: `${money(o.remaining)} Zakat still to pay`, text: `Your Hawl completed on ${fmtDate(h.due)}.`, actions: [['Record payment', 'add-payment-z']] });
 
   // Goals
   for (const g of S.goals) {
     const gs = goalStats(g); if (!gs.cat || gs.remaining <= 0 || gs.days <= 0) continue;
     const plannedNow = planned(p, gs.cat.id) * ({ monthly: 1, fortnightly: 26 / 12, weekly: 52 / 12 }[p.type]);
-    if (plannedNow + 100 < gs.perMonth) add({ id: `goal-${g.id}-${p.key}`, icon: '🏠', tone: 'warn', title: `${g.name} needs ${money(gs.perMonth)}/month`, text: `You're putting in about ${money(Math.round(plannedNow))}/month — at this rate you'll miss ${fmtDate(g.targetDate, { month: 'short', year: 'numeric' })}.`, actions: [['Adjust', 'go-goals']] });
-    else if (gs.pct >= 50 && gs.pct < 100) add({ id: `goalhalf-${g.id}`, icon: '🎯', tone: 'good', title: `${g.name} is ${Math.round(gs.pct)}% there`, text: `${money(gs.current)} saved of ${money(g.target)}. Keep going!` });
+    if (plannedNow + 100 < gs.perMonth) add({ id: `goal-${g.id}-${p.key}`, icon: 'home', tone: 'warn', title: `${g.name} needs ${money(gs.perMonth)}/month`, text: `You're putting in about ${money(Math.round(plannedNow))}/month — at this rate you'll miss ${fmtDate(g.targetDate, { month: 'short', year: 'numeric' })}.`, actions: [['Adjust', 'go-goals']] });
+    else if (gs.pct >= 50 && gs.pct < 100) add({ id: `goalhalf-${g.id}`, icon: 'goals', tone: 'good', title: `${g.name} is ${Math.round(gs.pct)}% there`, text: `${money(gs.current)} saved of ${money(g.target)}. Keep going!` });
   }
 
   // Plan next period near the end
   if (daysBetween(today(), p.end) <= 3) {
     const next = shiftPeriod(p, 1);
-    if (!S.categories.some((c) => planned(next, c.id))) add({ id: `plannext-${next.key}`, icon: '📝', tone: 'info', title: `Plan ${next.label} before it starts`, text: 'Copy this plan forward in one tap, then tweak it.', actions: [['Copy plan forward', 'plan-next']] });
+    if (!S.categories.some((c) => planned(next, c.id))) add({ id: `plannext-${next.key}`, icon: 'planned', tone: 'info', title: `Plan ${next.label} before it starts`, text: 'Copy this plan forward in one tap, then tweak it.', actions: [['Copy plan forward', 'plan-next']] });
   }
 
   // Islamic calendar touches
   const dow = new Date().getDay();
-  if (dow === 5) add({ id: `jumuah-${today()}`, icon: '🕌', tone: 'good', title: "Jumu'ah Mubarak", text: 'Friday is a blessed day for Sadaqah — even a small amount counts.', actions: [['Log Sadaqah', 'add-payment-s']] });
-  if (hijriMonth(today()) === 9) add({ id: `ramadan-${today().slice(0, 4)}`, icon: '🌙', tone: 'good', title: 'Ramadan Mubarak', text: 'Many pay Zakat in Ramadan. Check what you owe and log your Sadaqah as you give.', actions: [['Open Zakat', 'go-zakat']] });
+  if (dow === 5) add({ id: `jumuah-${today()}`, icon: 'mosque', tone: 'good', title: "Jumu'ah Mubarak", text: 'Friday is a blessed day for Sadaqah — even a small amount counts.', actions: [['Log Sadaqah', 'add-payment-s']] });
+  if (hijriMonth(today()) === 9) add({ id: `ramadan-${today().slice(0, 4)}`, icon: 'zakat', tone: 'good', title: 'Ramadan Mubarak', text: 'Many pay Zakat in Ramadan. Check what you owe and log your Sadaqah as you give.', actions: [['Open Zakat', 'go-zakat']] });
 
   const dismissed = st.dismissed || {};
   return out.filter((i) => !dismissed[i.id]);
@@ -170,8 +156,8 @@ export function insights() {
 
 function insightCard(i) {
   return `<div class="insight ${i.tone}" data-iid="${esc(i.id)}">
-    <button class="insight-x" data-act="dismiss-insight" data-id="${esc(i.id)}" aria-label="Dismiss">✕</button>
-    <div class="insight-icon">${i.icon}</div>
+    <button class="insight-x" data-act="dismiss-insight" data-id="${esc(i.id)}" aria-label="Dismiss">${icon('close', 16)}</button>
+    <div class="insight-icon">${icon(i.icon, 20)}</div>
     <b>${esc(i.title)}</b><p>${esc(i.text)}</p>
     ${(i.actions || []).map(([label, act, arg]) => `<button class="btn sm soft" data-act="${act}" ${arg ? `data-arg="${esc(arg)}"` : ''}>${esc(label)}</button>`).join('')}
   </div>`;
@@ -191,7 +177,7 @@ export function checkIn(silent) {
   s.count = s.last === addDays(today(), -1) ? s.count + 1 : 1;
   s.best = Math.max(s.best || 0, s.count); s.last = today();
   S.settings.streak = s; saveSettings(); uploadRemindersNow(true);
-  if (!silent) { buzz(20); toast(s.count > 1 ? `🔥 ${s.count}-day streak! Keep it up` : '🔥 Checked in — streak started'); }
+  if (!silent) { buzz(20); toast(s.count > 1 ? `${s.count}-day streak! Keep it up` : 'Checked in — streak started'); }
   checkBadgesSoon();
   return true;
 }
@@ -200,20 +186,20 @@ export function checkIn(silent) {
 // Badges
 // ====================================================================
 const BADGES = [
-  { id: 'first', icon: '🌱', name: 'First step', desc: 'Logged your first transaction', test: () => S.transactions.length > 0 },
-  { id: 'zero', icon: '✨', name: 'Every dollar has a job', desc: 'Made a zero-based plan', test: () => { const p = nowPeriod(); const t = budgetTotals(p, sumsInRange(p.start, p.end)); return t.plIncome > 0 && t.left === 0; } },
-  { id: 'streak7', icon: '🔥', name: 'One week strong', desc: '7-day check-in streak', test: () => (S.settings.streak?.best || 0) >= 7 },
-  { id: 'streak30', icon: '🏆', name: 'Month of consistency', desc: '30-day check-in streak', test: () => (S.settings.streak?.best || 0) >= 30 },
-  { id: 'efund', icon: '🛟', name: 'Starter emergency fund', desc: '$1,000 in your Emergency Fund', test: () => { const c = S.categories.find((x) => /emergency/i.test(x.name)); return !!c && fundBalance(c, nowPeriod()) >= 100000; } },
-  { id: 'bills', icon: '🧾', name: 'Bills on autopilot', desc: 'Set up 3 bills or recurring items', test: () => S.schedules.length >= 3 },
-  { id: 'import', icon: '🏦', name: 'Bank importer', desc: 'Imported a bank statement', test: () => S.transactions.some((t) => t.importHash) },
-  { id: 'nisab', icon: '🌙', name: 'Zakat ready', desc: 'Set your Nisab and Hawl date', test: () => !!(zakatCalc().nisab && S.settings.hawlStart) },
-  { id: 'zakat', icon: '🤲', name: 'Zakat fulfilled', desc: 'Paid your Zakat in full for a Hawl', test: () => { const o = zakatOwed(); return o.due > 0 && o.remaining === 0; } },
-  { id: 'sadaqah', icon: '💚', name: 'Generous heart', desc: 'Logged 10 Sadaqah gifts', test: () => S.zakatPayments.filter((x) => x.kind === 'sadaqah').length >= 10 },
-  { id: 'goal', icon: '🎯', name: 'Goal getter', desc: 'Reached a savings goal', test: () => S.goals.some((g) => goalStats(g).remaining <= 0 && g.target > 0) },
-  { id: 'debtfree', icon: '🕊️', name: 'Debt-free', desc: 'Paid off every debt you tracked', test: () => S.debts.length > 0 && S.debts.every((d) => debtCurrent(d) <= 0) },
-  { id: 'backup', icon: '🔒', name: 'Safe keeper', desc: 'Made a backup', test: () => !!S.settings.lastBackup },
-  { id: 'habit', icon: '📆', name: 'Budgeting habit', desc: 'Planned 3 budget periods', test: () => new Set([...S.budgets.values()].filter((b) => b.planned > 0).map((b) => b.key)).size >= 3 }
+  { id: 'first', icon: 'sprout', name: 'First step', desc: 'Logged your first transaction', test: () => S.transactions.length > 0 },
+  { id: 'zero', icon: 'spark', name: 'Every dollar has a job', desc: 'Made a zero-based plan', test: () => { const p = nowPeriod(); const t = budgetTotals(p, sumsInRange(p.start, p.end)); return t.plIncome > 0 && t.left === 0; } },
+  { id: 'streak7', icon: 'flame', name: 'One week strong', desc: '7-day check-in streak', test: () => (S.settings.streak?.best || 0) >= 7 },
+  { id: 'streak30', icon: 'trophy', name: 'Month of consistency', desc: '30-day check-in streak', test: () => (S.settings.streak?.best || 0) >= 30 },
+  { id: 'efund', icon: 'lifebuoy', name: 'Starter emergency fund', desc: '$1,000 in your Emergency Fund', test: () => { const c = S.categories.find((x) => /emergency/i.test(x.name)); return !!c && fundBalance(c, nowPeriod()) >= 100000; } },
+  { id: 'bills', icon: 'receipt', name: 'Bills on autopilot', desc: 'Set up 3 bills or recurring items', test: () => S.schedules.length >= 3 },
+  { id: 'import', icon: 'mosque', name: 'Bank importer', desc: 'Imported a bank statement', test: () => S.transactions.some((t) => t.importHash) },
+  { id: 'nisab', icon: 'zakat', name: 'Zakat ready', desc: 'Set your Nisab and Hawl date', test: () => !!(zakatCalc().nisab && S.settings.hawlStart) },
+  { id: 'zakat', icon: 'giving', name: 'Zakat fulfilled', desc: 'Paid your Zakat in full for a Hawl', test: () => { const o = zakatOwed(); return o.due > 0 && o.remaining === 0; } },
+  { id: 'sadaqah', icon: 'heart', name: 'Generous heart', desc: 'Logged 10 Sadaqah gifts', test: () => S.zakatPayments.filter((x) => x.kind === 'sadaqah').length >= 10 },
+  { id: 'goal', icon: 'goals', name: 'Goal getter', desc: 'Reached a savings goal', test: () => S.goals.some((g) => goalStats(g).remaining <= 0 && g.target > 0) },
+  { id: 'debtfree', icon: 'dove', name: 'Debt-free', desc: 'Paid off every debt you tracked', test: () => S.debts.length > 0 && S.debts.every((d) => debtCurrent(d) <= 0) },
+  { id: 'backup', icon: 'lock', name: 'Safe keeper', desc: 'Made a backup', test: () => !!S.settings.lastBackup },
+  { id: 'habit', icon: 'calendar', name: 'Budgeting habit', desc: 'Planned 3 budget periods', test: () => new Set([...S.budgets.values()].filter((b) => b.planned > 0).map((b) => b.key)).size >= 3 }
 ];
 
 function checkBadges() {
@@ -222,7 +208,7 @@ function checkBadges() {
   if (!fresh.length) return;
   S.settings.badges = got; saveSettings();
   confetti();
-  toast(fresh.length === 1 ? `${fresh[0].icon} New badge: ${fresh[0].name}` : `🏅 ${fresh.length} new badges earned!`);
+  toast(fresh.length === 1 ? `New badge: ${fresh[0].name}` : `${fresh.length} new badges earned!`);
   if (S.tab === 'home') setTimeout(rerender, 900);
 }
 const checkBadgesSoon = debounce(checkBadges, 900);
@@ -231,7 +217,7 @@ function badgesModal() {
   const got = S.settings.badges || {};
   openModal(`${modalHead('Badges')}
     <p class="muted" style="margin-top:0">${Object.keys(got).length} of ${BADGES.length} earned</p>
-    <div class="badge-grid">${BADGES.map((b) => `<div class="badge-tile ${got[b.id] ? 'on' : ''}"><div class="bt-icon">${got[b.id] ? b.icon : '🔒'}</div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${got[b.id] ? `<small class="bt-date">${fmtDate(got[b.id])}</small>` : ''}</div>`).join('')}</div>`);
+    <div class="badge-grid">${BADGES.map((b) => `<div class="badge-tile ${got[b.id] ? 'on' : ''}"><div class="bt-icon">${icon(got[b.id] ? b.icon : 'lock', 26)}</div><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${got[b.id] ? `<small class="bt-date">${fmtDate(got[b.id])}</small>` : ''}</div>`).join('')}</div>`);
 }
 
 // ====================================================================
@@ -242,7 +228,7 @@ export function confetti() {
   const c = document.createElement('canvas'); c.className = 'confetti';
   const dpr = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * dpr; c.height = innerHeight * dpr;
   document.body.appendChild(c); const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
-  const colors = ['#0f766e', '#2dd4bf', '#f5c148', '#e11d48', '#6366f1', '#22c55e'];
+  const colors = ['#1f3bff', '#d4ff3a', '#ffc12e', '#ff6a55', '#93a5ff', '#00a888'];
   const parts = Array.from({ length: 110 }, () => ({ x: innerWidth / 2 + (Math.random() - 0.5) * 80, y: innerHeight * 0.35, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 10 - 4, s: 5 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0] }));
   const t0 = performance.now();
   (function frame(t) {
@@ -263,75 +249,86 @@ function homeHtml() {
     .filter((x) => x.s.pl > 0).sort((a, b) => b.s.actual / b.s.pl - a.s.actual / a.s.pl).slice(0, 5);
   const tone = sts.spentPct > 100 ? 'bad' : sts.spentPct > sts.elapsedPct + 10 ? 'warn' : 'good';
   const paceText = !sts.pl ? 'Plan your everyday categories to see your daily allowance.'
-    : tone === 'bad' ? 'Everyday spending is over plan — ask Amanah how to rebalance.'
+    : tone === 'bad' ? 'Everyday spending is over plan — ask Qist how to rebalance.'
       : tone === 'warn' ? `Spending a little fast: ${Math.round(sts.spentPct)}% used, ${Math.round(sts.elapsedPct)}% of the period gone.`
         : `On track — ${Math.round(sts.spentPct)}% used with ${Math.round(sts.elapsedPct)}% of the period gone.`;
+  const flow = shareRows(p, sums, t);
   return `
-  <section class="hero">
+  <section class="hero"><div class="hero-l">
     <div class="hero-top">
       <div>
-        <div class="hero-greet">${g.icon} ${g.text}${name ? `, <b>${esc(name)}</b>` : ''}</div>
+        <div class="hero-greet">${icon(g.icon, 20)}<span>${g.text}${name ? `, <b>${esc(name)}</b>` : ''}</span></div>
         <div class="hero-date">${new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(hijri(today()))}</div>
-        ${name ? '' : '<button class="hero-link" data-act="set-name">Add your name ›</button>'}
+        ${name ? '' : '<button class="hero-link" data-act="set-name">Add your name</button>'}
       </div>
-      <button class="streak-pill ${sk.count ? 'lit' : ''}" data-act="badges" aria-label="Streak and badges">🔥 ${sk.count}<span>·</span>🏅 ${badgeCount}</button>
+      <button class="streak-pill ${sk.count ? 'lit' : ''}" data-act="badges" aria-label="Streak and badges">${icon('flame', 16)}${sk.count}${icon('award', 16)}${badgeCount}</button>
     </div>
     <div class="hero-main">
       <div>
         <div class="hero-label">Safe to spend today</div>
-        <div class="hero-amt" data-count="${sts.perDay}">${money(sts.perDay)}</div>
-        <div class="hero-sub">${money(sts.pool)} left for everyday spending · ${sts.daysLeft} day${sts.daysLeft === 1 ? '' : 's'} to go</div>
+        <div class="hero-amt">${num('safe', sts.perDay)}</div>
+        <div class="hero-sub">${money(sts.pool)} left for everyday spending, ${sts.daysLeft} day${sts.daysLeft === 1 ? '' : 's'} to go</div>
       </div>
-      ${ringSvg(sts.spentPct, sts.elapsedPct)}
     </div>
-    <div class="hero-pace ${tone}">${esc(paceText)}</div>
+    <div class="hero-pace ${tone}">
+      <div class="pace-bar" aria-hidden="true"><i data-bar="pace" style="width:${Math.min(100, sts.spentPct).toFixed(1)}%"></i><u style="left:${sts.elapsedPct.toFixed(1)}%"></u></div>
+      <span>${esc(paceText)}</span></div>
+    </div>
+    ${flow.rows.some((r) => !r.free) ? `<div class="hero-r"><div class="flow-head"><b>${money(t.plIncome || t.plOut)}</b> ${t.plIncome ? 'income, shared' : 'planned'}<small>Filled = spent or set aside</small></div>${flowHtml(flow.rows, flow.total)}</div>`
+    : `<div class="hero-r hero-empty"><p>${t.plIncome ? `Your ${money(t.plIncome)} is ready to share. Give it jobs and watch it divide here.` : 'Plan your income and watch it divide into its shares here.'}</p><button class="btn lime" data-act="go-budget">${t.plIncome ? 'Plan your shares' : 'Plan income'}</button></div>`}
   </section>
 
-  <button class="ask-bar" data-act="ask" aria-label="Ask Amanah">
-    <span class="ask-spark">✦</span><span class="ask-ph">Ask or tell Amanah… “spent $40 at Woolies”</span><span class="ask-go">›</span>
+  <div class="home-grid"><div class="col-a">
+  <button class="ask-bar" data-act="ask" aria-label="Ask Qist">
+    <span class="ask-spark">${icon('spark', 18)}</span><span class="ask-ph">Ask or tell Qist… “spent $40 at Woolies”</span><span class="ask-go">${icon('right')}</span>
   </button>
   <div class="chips">
     ${['How am I doing?', 'Can I afford $80 dinner?', 'Upcoming bills', 'When is Zakat due?', 'Left in groceries?'].map((q) => `<button class="chip" data-act="ask" data-arg="${esc(q)}">${esc(q)}</button>`).join('')}
   </div>
 
-  ${checkinCard(sk)}
+  ${ins.length ? `<div class="for-you"><h2 class="section-title">For you</h2><div class="insights">${ins.map(insightCard).join('')}</div></div>` : ''}
 
-  ${ins.length ? `<div class="section-title">For you</div><div class="insights">${ins.map(insightCard).join('')}</div>` : ''}
-
-  ${remindersHtml()}
-
-  <div class="card">
-    <div class="card-head"><h3>${esc(p.label)}</h3><button class="link-btn" style="padding:0" data-act="go-budget">Budget ›</button></div>
+  <div class="card o-period">
+    <div class="card-head"><h3>${esc(p.label)}</h3><button class="link-btn" style="padding:0" data-act="go-budget">Budget ${icon('right', 16)}</button></div>
     <div class="grid3" style="margin-bottom:10px">
-      <div class="stat"><div class="lbl">Income in</div><div class="val">${money(t.actIncome)}</div></div>
-      <div class="stat"><div class="lbl">Spent</div><div class="val">${money(t.actOut)}</div></div>
-      <div class="stat"><div class="lbl">Left to budget</div><div class="val" style="color:${t.left < 0 ? 'var(--over)' : t.left === 0 ? 'var(--ok)' : 'inherit'}">${money(t.left)}</div></div>
+      <div class="stat"><div class="lbl">Income in</div><div class="val">${num('h-in', t.actIncome)}</div></div>
+      <div class="stat"><div class="lbl">Spent</div><div class="val">${num('h-out', t.actOut)}</div></div>
+      <div class="stat"><div class="lbl">Left to budget</div><div class="val" style="color:${t.left < 0 ? 'var(--over)' : t.left === 0 ? 'var(--ok)' : 'inherit'}">${num('h-left', t.left)}</div></div>
     </div>
     ${top.map(({ c, s }) => { const u = Math.min(100, pct(s.actual, s.avail || s.pl)); const cls = s.remaining < 0 ? 'over' : u >= 90 ? 'warn' : 'ok'; return `
       <div class="mini-cat"><div class="row between"><span>${esc(c.name)}</span><span class="num muted">${money(Math.max(0, s.remaining))} left</span></div>
-      <div class="bar"><span class="${cls}" style="width:${u}%"></span></div></div>`; }).join('') || '<p class="muted" style="margin:0">Plan some categories to see them here.</p>'}
+      <div class="bar"><span class="${cls}" data-bar="mini-${c.id}" style="width:${u}%"></span></div></div>`; }).join('') || '<p class="muted" style="margin:0">Plan some categories to see them here.</p>'}
   </div>
 
-  <button class="card report-link" data-act="go-reports"><span>📊</span><div><b>Reports</b><small>Spending by category, planned vs actual, net worth & Zakat</small></div><span class="muted">›</span></button>`;
+  </div><div class="col-b">
+  ${checkinCard(sk)}
+  <div class="o-bills">${remindersHtml()}</div>
+  <button class="card report-link" data-act="go-reports">${icon('reports', 24)}<div><b>Reports</b><small>Spending by category, planned vs actual, net worth & Zakat</small></div>${icon('right')}</button>
+  </div></div>`;
+}
+
+// Each category group as a share of this period's income. Small groups are folded together so labels fit.
+function shareRows(p, sums, t) {
+  let rows = S.groups.filter((g) => !g.isIncome).map((g) => {
+    const cats = S.categories.filter((c) => c.groupId === g.id);
+    return {
+      id: g.id, group: g.id, label: g.name.replace(/\s*\(.*\)$/, ''),
+      planned: cats.reduce((s, c) => s + planned(p, c.id), 0),
+      used: cats.reduce((s, c) => { const e = sums.get(c.id) || { spent: 0, income: 0 }; return s + (c.rollover ? planned(p, c.id) : e.spent - e.income); }, 0)
+    };
+  }).filter((r) => r.planned > 0);
+  if (rows.length > 7) {
+    const keep = new Set([...rows].sort((a, b) => b.planned - a.planned).slice(0, 6)); const rest = rows.filter((r) => !keep.has(r));
+    rows = [...rows.filter((r) => keep.has(r)), { id: 'rest', label: `${rest.length} smaller groups`, planned: rest.reduce((s, r) => s + r.planned, 0), used: rest.reduce((s, r) => s + r.used, 0) }];
+  }
+  if (t.left > 0) rows.push({ id: 'free', free: true, label: 'Still needs a job', planned: t.left, used: 0 });
+  return { rows, total: rows.reduce((s, r) => s + r.planned, 0) };
 }
 
 function checkinCard(sk) {
-  if (sk.today) return `<div class="card checkin done"><span class="ci-flame">🔥</span><div><b>${sk.count}-day streak</b><small>Checked in today — see you tomorrow, in shaa Allah. Best: ${S.settings.streak?.best || sk.count} day${(S.settings.streak?.best || sk.count) === 1 ? '' : 's'}.</small></div></div>`;
-  return `<div class="card checkin"><span class="ci-flame">${sk.count ? '🔥' : '🕯️'}</span><div style="flex:1"><b>${sk.count ? `Keep your ${sk.count}-day streak` : 'Daily check-in'}</b><small>Logged everything you spent today?</small>
+  if (sk.today) return `<div class="card checkin done"><span class="ci-flame">${icon('flame', 26)}</span><div><b>${sk.count}-day streak</b><small>Checked in today — see you tomorrow, in shaa Allah. Best: ${S.settings.streak?.best || sk.count} day${(S.settings.streak?.best || sk.count) === 1 ? '' : 's'}.</small></div></div>`;
+  return `<div class="card checkin"><span class="ci-flame off">${icon('flame', 26)}</span><div style="flex:1"><b>${sk.count ? `Keep your ${sk.count}-day streak` : 'Daily check-in'}</b><small>Logged everything you spent today?</small>
     <div class="row wrap" style="margin-top:8px"><button class="btn sm" data-act="checkin">✓ All logged</button><button class="btn sm ghost" data-act="checkin" data-arg="none">No spending today</button><button class="btn sm ghost" data-act="ask" data-arg="spent ">+ Log something</button></div></div></div>`;
-}
-
-// ====================================================================
-// Count-up animation for hero figures
-// ====================================================================
-function countUp() {
-  if (reduceMotion()) return;
-  for (const el of $$('[data-count]')) {
-    const end = +el.dataset.count; if (!end) continue;
-    const t0 = performance.now(); const dur = 700;
-    const step = (t) => { const k = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - k, 3); el.textContent = money(Math.round(end * e)); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  }
 }
 
 // ====================================================================
@@ -360,8 +357,8 @@ function extraReminders(now) {
 function extraICS(stamp) {
   const r = rem(); const L = []; const t = today().replace(/-/g, ''); const [hh, mm] = r.dailyAt.split(':');
   const ev = (uid2, rule, time, title, desc) => L.push('BEGIN:VEVENT', `UID:${uid2}@amanah-budget`, `DTSTAMP:${stamp}`, `DTSTART:${t}T${time}00`, 'DURATION:PT10M', `RRULE:${rule}`, `SUMMARY:${title}`, `DESCRIPTION:${desc}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
-  if (r.daily) ev('daily-checkin', 'FREQ=DAILY', `${hh}${mm}`, '🔥 Amanah daily check-in', "Log today's spending in Amanah Budget");
-  if (r.weekly) ev('weekly-review', 'FREQ=WEEKLY;BYDAY=SU', '1800', '📊 Weekly money review', 'Review your week in Amanah Budget');
+  if (r.daily) ev('daily-checkin', 'FREQ=DAILY', `${hh}${mm}`, '🔥 Qist daily check-in', "Log today's spending in Qist Budget");
+  if (r.weekly) ev('weekly-review', 'FREQ=WEEKLY;BYDAY=SU', '1800', '📊 Weekly money review', 'Review your week in Qist Budget');
   if (r.jumuah) ev('jumuah', 'FREQ=WEEKLY;BYDAY=FR', '1200', "🕌 Jumu'ah Sadaqah", 'A blessed day for Sadaqah');
   return L;
 }
@@ -370,19 +367,19 @@ function remindersCardHtml() {
   const r = rem();
   const row = (k, title, sub) => `<div class="toggle"><div class="t-text"><b>${title}</b><small>${sub}</small></div>${switchHtml(`data-change="rem" data-k="${k}"`, r[k])}</div>`;
   return `<div class="card">
-    <div class="card-head"><h3>⏰ Reminders</h3></div>
+    <div class="card-head"><h3>Reminders</h3></div>
     ${row('daily', 'Daily check-in', 'A nudge to log the day\'s spending and keep your streak')}
     <label class="field" style="margin:6px 0 4px" ${r.daily ? '' : 'hidden'}><span>Time</span><select data-change="rem-time">${['18:00', '19:00', '20:00', '21:00', '22:00'].map((x) => `<option ${x === r.dailyAt ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     ${row('weekly', 'Weekly review', 'Sundays at 6pm')}
     ${row('plan', 'Plan next budget', 'The day before each period ends')}
     ${row('jumuah', "Jumu'ah Sadaqah", 'Fridays at midday')}
     <p class="hint">Bill and Zakat reminders are set per bill. Reminders arrive as notifications when <b>Sync &amp; notifications</b> is on — or add them to your phone's Calendar instead.</p>
-    <button class="btn sm ghost" data-act="export-ics">📅 Add reminders to Calendar</button>
+    <button class="btn sm ghost" data-act="export-ics">${icon('calendar', 16)} Add reminders to Calendar</button>
   </div>`;
 }
 
 // ====================================================================
-// AMANAH ASSISTANT (offline natural-language helper)
+// QIST ASSISTANT (offline natural-language helper)
 // ====================================================================
 const chat = { msgs: [], actions: new Map(), last: null };
 const KEYWORDS = [
@@ -645,7 +642,7 @@ function intentSummary() {
   const p = nowPeriod(); const sums = sumsInRange(p.start, p.end); const t = budgetTotals(p, sums); const sts = safeToSpend(); const ins = insights();
   const rate = t.actIncome > 0 ? Math.round(((t.actIncome - t.actOut) / t.actIncome) * 100) : null;
   const mood = sts.spentPct > 100 ? '😬 A bit over' : sts.spentPct > sts.elapsedPct + 10 ? '🙂 Slightly fast' : '😊 Going well';
-  return `${mood} — here's ${esc(p.label)} so far:<div class="a-card">${kv('Income received', money(t.actIncome))}${kv('Spent', money(t.actOut))}${kv('Everyday money used', `${Math.round(sts.spentPct)}% (period ${Math.round(sts.elapsedPct)}% through)`)}${kv('Safe to spend today', money(sts.perDay))}${rate !== null ? kv('Savings rate', `${rate}%`, true) : ''}</div>${ins[0] ? `<b>${ins[0].icon} ${esc(ins[0].title)}</b><br><small>${esc(ins[0].text)}</small>` : ''}`;
+  return `${mood} — here's ${esc(p.label)} so far:<div class="a-card">${kv('Income received', money(t.actIncome))}${kv('Spent', money(t.actOut))}${kv('Everyday money used', `${Math.round(sts.spentPct)}% (period ${Math.round(sts.elapsedPct)}% through)`)}${kv('Safe to spend today', money(sts.perDay))}${rate !== null ? kv('Savings rate', `${rate}%`, true) : ''}</div>${ins[0] ? `<b>${esc(ins[0].title)}</b><br><small>${esc(ins[0].text)}</small>` : ''}`;
 }
 
 function intentBiggest(t) {
@@ -734,13 +731,13 @@ const chips = (list) => `<div class="chips" style="margin-top:8px">${list.map((q
 function pushMsg(who, html) { chat.msgs.push({ who, html }); if (chat.msgs.length > 60) chat.msgs.shift(); }
 function renderMsgs(scroll = true) {
   const box = $('#a-msgs'); if (!box) return;
-  box.innerHTML = chat.msgs.map((m) => `<div class="msg ${m.who}">${m.who === 'bot' ? '<span class="msg-av">✦</span>' : ''}<div class="bubble">${m.html}</div></div>`).join('');
+  box.innerHTML = chat.msgs.map((m) => `<div class="msg ${m.who}">${m.who === 'bot' ? `<span class="msg-av">${icon('spark', 14)}</span>` : ''}<div class="bubble">${m.html}</div></div>`).join('');
   if (scroll) box.scrollTop = box.scrollHeight;
 }
 async function ask(q) {
   if (!$('#a-msgs')) openAssistant();
   pushMsg('me', esc(q)); renderMsgs();
-  const box = $('#a-msgs'); const typing = document.createElement('div'); typing.className = 'msg bot'; typing.innerHTML = '<span class="msg-av">✦</span><div class="bubble typing"><i></i><i></i><i></i></div>';
+  const box = $('#a-msgs'); const typing = document.createElement('div'); typing.className = 'msg bot'; typing.innerHTML = `<span class="msg-av">${icon('spark', 14)}</span><div class="bubble typing"><i></i><i></i><i></i></div>`;
   box.appendChild(typing); box.scrollTop = box.scrollHeight;
   await new Promise((r) => setTimeout(r, reduceMotion() ? 0 : 380 + Math.random() * 250));
   let html; try { html = await respond(q); } catch (e) { console.error(e); html = 'Sorry, something went wrong working that out.'; }
@@ -750,11 +747,11 @@ async function ask(q) {
 function openAssistant(prefill = '') {
   if (!chat.msgs.length) {
     const n = getName();
-    pushMsg('bot', `Assalamu alaikum${n ? `, ${esc(n)}` : ''}! I'm <b>Amanah</b>, your budget helper. Tell me what you spend, or ask me anything about your money. I work completely offline — nothing you type leaves your phone.${chips(['How am I doing?', 'spent $12 on coffee', 'Can I afford $80 dinner?', 'Upcoming bills', 'When is Zakat due?', 'help'])}`);
+    pushMsg('bot', `Assalamu alaikum${n ? `, ${esc(n)}` : ''}! I'm <b>Qist</b>, your budget helper. Tell me what you spend, or ask me anything about your money. I work completely offline — nothing you type leaves your phone.${chips(['How am I doing?', 'spent $12 on coffee', 'Can I afford $80 dinner?', 'Upcoming bills', 'When is Zakat due?', 'help'])}`);
   }
-  openModal(`<div class="a-head"><div class="a-title"><span class="a-logo">✦</span><div><b>Amanah</b><small>Offline budget assistant</small></div></div><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+  openModal(`<div class="a-head"><div class="a-title"><span class="a-logo">${icon('spark', 18)}</span><div><b>Qist</b><small>Offline budget assistant</small></div></div><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
     <div id="a-msgs" class="a-msgs" aria-live="polite"></div>
-    <form id="a-form" class="a-form"><input id="a-in" autocomplete="off" enterkeyhint="send" placeholder="Ask or tell Amanah…" value="${esc(prefill)}"><button class="a-send" aria-label="Send">➤</button></form>`, {
+    <form id="a-form" class="a-form"><input id="a-in" autocomplete="off" enterkeyhint="send" placeholder="Ask or tell Qist…" value="${esc(prefill)}"><button class="a-send" aria-label="Send">${icon('send')}</button></form>`, {
     onMount(m) {
       m.classList.add('assistant');
       renderMsgs();
@@ -779,8 +776,8 @@ const rerenderSoft = debounce(() => { if (!$('#modal-root').classList.contains('
 // Name & onboarding
 // ====================================================================
 function nameModal(first) {
-  openModal(`${modalHead(first ? 'Welcome to Amanah 🌙' : 'Your name')}
-    ${first ? '<p style="margin-top:0">A calm, private, zero-based budget with Zakat built in. Let\'s set you up in 30 seconds.</p>' : ''}
+  openModal(`${modalHead(first ? 'Welcome to Qist Budget' : 'Your name')}
+    ${first ? '<p style="margin-top:0">Qist means a fair share. Give every dollar its share, with Zakat built in, and keep it all private on your phone. Set up takes 30 seconds.</p>' : ''}
     <label class="field"><span>What should I call you?</span><input id="n-name" value="${esc(getName())}" placeholder="Your first name" autocomplete="given-name"></label>
     ${first ? `<label class="field"><span>How often are you paid?</span><select id="n-cycle">${['monthly', 'fortnightly', 'weekly'].map((x) => `<option value="${x}" ${S.settings.periodType === x ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
       <label class="field"><span>Take-home pay per pay period (optional)</span><input id="n-pay" inputmode="decimal" placeholder="e.g. 2800"></label>` : ''}
@@ -811,8 +808,8 @@ export function install() {
   HOOKS.reminders.push(extraReminders);
   HOOKS.ics.push(extraICS);
   HOOKS.settingsCards.push(remindersCardHtml);
-  HOOKS.afterRender.push(() => { if (S.tab === 'home') countUp(); checkBadgesSoon(); });
-  HOOKS.onTxSaved.push(() => checkIn(true));
+  HOOKS.afterRender.push(() => { if (S.tab === 'home') { const p = nowPeriod(); const sums = sumsInRange(p.start, p.end); const f = shareRows(p, sums, budgetTotals(p, sums)); mountFlow(f.rows, f.total); } checkBadgesSoon(); });
+  HOOKS.onTxSaved.push((tx) => { tx.splits.forEach((s) => { const c = catMap.get(s.categoryId); if (c && !isIncomeCat(c)) pulse(c.groupId); }); checkIn(true); });
   HOOKS.onModalClosed.push(() => { if (HOOKS.pendingRender) { HOOKS.pendingRender = false; rerender(); } });
   HOOKS.afterBoot.push(() => {
     if (!S.settings.onboarded) {
@@ -825,9 +822,10 @@ export function install() {
     ask: (el) => { const q = el?.dataset?.arg || ''; if (q && !/\s$/.test(q)) { openAssistant(); ask(q); } else openAssistant(q); },
     'go-reports': () => go('reports'),
     'go-goals': () => go('goals'),
+    'go-group': (el) => { const id = el.dataset.group; go('budget'); $(`.group[data-group="${id}"]`)?.scrollIntoView({ block: 'center' }); },
     'set-name': () => nameModal(false),
     badges: badgesModal,
-    checkin: (el) => { if (!checkIn()) toast('Already checked in today ✓'); rerender(); if (el.dataset.arg === 'none') toast('🌿 A no-spend day — nice!'); },
+    checkin: (el) => { if (!checkIn()) toast('Already checked in today ✓'); rerender(); if (el.dataset.arg === 'none') toast('A no-spend day — nice!'); },
     'dismiss-insight': async (el) => { S.settings.dismissed = { ...(S.settings.dismissed || {}), [el.dataset.id]: today() }; await saveSettings(); const card = el.closest('.insight'); card.classList.add('gone'); setTimeout(rerender, 250); },
     'start-hawl': async () => { await startHawl(); rerender(); },
     'add-payment-z': () => paymentModal(null, 'zakat'),

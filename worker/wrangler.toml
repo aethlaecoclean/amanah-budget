@@ -1,4 +1,4 @@
-# Amanah Budget sync & notification server (Cloudflare Workers, free plan)
+# Qist Budget sync & notification server (Cloudflare Workers, free plan)
 name = "amanah-sync"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
