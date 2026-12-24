@@ -55,6 +55,9 @@ Add keys in Cloudflare under **Workers & Pages → amanah-sync → Settings → 
 
 If you change what the app or server stores, update `privacy.html` to match. If the app moves to a new address, change `APP_URLS` in both `wrangler.toml` files.
 
+### Check the keys before switching on
+Open `https://amanah-sync.aethlaecoclean.workers.dev/v1/auth/status`. Both methods should say `ok`. If not, it says which key Google or Brevo is refusing. This works while `SIGN_IN` is `"off"`.
+
 ### Limits built in
 A code works once, for 10 minutes, on the device that asked for it, with 5 tries. Each address gets 5 codes an hour, each internet connection 20 an hour, and the server sends 280 a day at most, so it can't go over Brevo's free allowance. To switch sign-in off again, set `SIGN_IN` back to `"off"`.
 
