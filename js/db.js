@@ -31,8 +31,14 @@ export function openDB(scope = '') {
   });
 }
 
-// True when this browser already holds a budget from before sign-in existed.
-export const exists = async () => { try { return (await indexedDB.databases()).some((d) => d.name === DB_NAME); } catch (e) { return false; } };
+// True when this browser already holds a budget, without creating an empty one just by looking.
+export async function exists() {
+  try {
+    if (!(await indexedDB.databases()).some((d) => d.name === DB_NAME)) return false;
+    const d = await wrap(indexedDB.open(DB_NAME));
+    try { return (await wrap(d.transaction('settings').objectStore('settings').count())) > 0; } finally { d.close(); }
+  } catch (e) { return false; }
+}
 
 const wrap = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
 const store = (name, mode) => db.transaction(name, mode).objectStore(name);

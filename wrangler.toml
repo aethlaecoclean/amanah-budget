@@ -26,12 +26,13 @@ new_sqlite_classes = ["Vault", "PushHub"]
 tag = "v2"
 new_sqlite_classes = ["Accounts"]
 
-# Where Google may send people back to after signing in (comma-separated, exact addresses).
 # Keys and passwords are NOT kept here: add those in Cloudflare as type "Secret" (see worker/README.md).
 [vars]
-# Which ways to sign in are switched on: "google,email", just one of them, or "off".
-# Anything but "off" locks the app until people sign in.
-SIGN_IN = "off"
+# "passkey,email" locks the app until people sign in with a passkey, with an emailed code as the
+# fallback. "passkey" leaves the emails out. "off" opens the app without signing in.
+SIGN_IN = "passkey,email"
+# Addresses the app is served from (comma-separated). Passkeys belong to this address: moving the app
+# to another domain means everyone has to set up again.
 APP_URLS = "https://aethlaecoclean.github.io/amanah-budget/"
 
 [triggers]

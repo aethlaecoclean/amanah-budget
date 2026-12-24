@@ -6,7 +6,7 @@
 // server can send them on time (you can switch names/amounts off in the app).
 
 import { b64u, unb64u, json, CORS } from './util.js';
-import { Accounts, authOn, methods } from './auth.js';
+import { Accounts, authOn } from './auth.js';
 export { Accounts };
 
 const enc = new TextEncoder();
@@ -33,12 +33,9 @@ async function vaultFor(req) {
 const accounts = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'));
 
 // Accounts live at /v1/auth/…; everything but the address of the person asking is passed straight on.
-async function auth(req, env, url, path) {
-  if (path === '/v1/auth/config') return json({ required: authOn(env), methods: methods(env) });
-  const to = new URL('https://accounts/' + path.slice(9) + url.search);
-  to.searchParams.set('callback', url.origin + '/v1/auth/google/callback');
-  return accounts(env).fetch(new Request(to, {
-    method: req.method, redirect: 'manual', body: req.method === 'POST' ? await req.text() : undefined,
+async function auth(req, env, path) {
+  return accounts(env).fetch(new Request('https://accounts/' + path.slice(9), {
+    method: req.method, body: req.method === 'POST' ? await req.text() : undefined,
     headers: { 'Content-Type': 'application/json', 'X-Qist-Session': req.headers.get('X-Qist-Session') || '', 'X-Client-IP': req.headers.get('CF-Connecting-IP') || '' }
   }));
 }
@@ -60,12 +57,12 @@ export default {
     }
     try {
       if (path === '/') return json({ ok: true, service: 'amanah-sync', version: 2 });
-      if (path.startsWith('/v1/auth/')) return await auth(req, env, url, path);
+      if (path.startsWith('/v1/auth/')) return await auth(req, env, path);
       if (path === '/v1/push/key') return await hub(env).fetch('https://hub/key');
       if (!(await signedIn(req, env))) return json({ error: 'Please sign in again.', code: 'signin' }, 401);
       const vault = await vaultFor(req);
       if (!vault) return json({ error: 'unauthorized' }, 401);
-      if ((path === '/v1/sync/push' && req.method === 'POST') || (path === '/v1/sync/pull' && req.method === 'GET')) {
+      if ((['/v1/sync/push', '/v1/sync/erase'].includes(path) && req.method === 'POST') || (path === '/v1/sync/pull' && req.method === 'GET')) {
         const stub = env.VAULT.get(env.VAULT.idFromName(vault));
         return await stub.fetch(new Request('https://vault/' + path.split('/').pop() + url.search, {
           method: req.method, body: req.method === 'POST' ? await req.text() : undefined, headers: { 'Content-Type': 'application/json' }
@@ -113,6 +110,10 @@ export class Vault {
       }
       this.sql.exec("INSERT INTO meta (k, v) VALUES ('seq', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", seq);
       return json({ seq });
+    }
+    if (url.pathname === '/erase') { // the owner deleted their account
+      this.sql.exec('DELETE FROM rec'); this.sql.exec('DELETE FROM meta');
+      return json({ ok: true });
     }
     if (url.pathname === '/pull') {
       const since = Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0);
