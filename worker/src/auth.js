@@ -29,6 +29,9 @@ export const methods = (env) => {
     email: on.includes('email') && !!(env.BREVO_API_KEY && env.MAIL_FROM)
   };
 };
+// Pasting a key often brings a stray space or line break with it, which Google and Brevo reject.
+const KEYS = ['BREVO_API_KEY', 'MAIL_FROM', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'];
+const tidy = (env) => ({ ...env, ...Object.fromEntries(KEYS.filter((k) => env[k]).map((k) => [k, String(env[k]).trim()])) });
 export const authOn = (env) => { const m = methods(env); return m.google || m.email; };
 
 const random = (n = 32) => b64u(crypto.getRandomValues(new Uint8Array(n)));
@@ -48,7 +51,7 @@ const fail = (status, code, error, extra) => json({ error, code, ...extra }, sta
 
 export class Accounts {
   constructor(ctx, env) {
-    this.env = env;
+    this.env = tidy(env);
     this.sql = ctx.storage.sql;
     for (const q of [
       'CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)',
@@ -103,6 +106,7 @@ export class Accounts {
       if (path === '/google/start') return this.googleStart(url);
       if (path === '/google/callback') return this.googleCallback(url);
     }
+    if (path === '/status' && req.method === 'GET') return json(await this.status());
     const s = await this.session(req.headers.get('X-Qist-Session'));
     if (path === '/check') return new Response(null, { status: s ? 204 : 401 });
     if (path === '/me' && req.method === 'GET') return s ? json({ account: { id: s.account, email: s.email }, exp: s.exp }) : fail(401, 'signin', 'Please sign in again.');
@@ -121,6 +125,37 @@ export class Accounts {
       return json({ ok: true });
     }
     return fail(404, 'notfound', 'not found');
+  }
+
+  // ---------- Setup check ----------
+  // Asks Google and Brevo whether they accept the saved keys, whether or not sign-in is switched on.
+  // Says only what is wrong, never the keys or addresses, and asks at most once a minute.
+  async status() {
+    const now = Date.now();
+    if (this.checked && this.checked.at > now - MIN) return this.checked.result;
+    const [google, email] = await Promise.all([this.googleStatus(), this.emailStatus()]);
+    this.checked = { at: now, result: { google, email } };
+    return this.checked.result;
+  }
+  async googleStatus() {
+    if (!this.env.GOOGLE_CLIENT_ID || !this.env.GOOGLE_CLIENT_SECRET) return 'keys missing';
+    try {
+      const { data } = await this.googleToken({ code: 'setup-check', redirect_uri: String(this.env.APP_URLS || '').split(',')[0] });
+      // With good keys Google gets as far as refusing the made-up code.
+      if (['invalid_grant', 'redirect_uri_mismatch'].includes(data.error)) return 'ok';
+      return data.error === 'invalid_client' ? 'Google rejects the client ID or client secret' : `unexpected answer: ${String(data.error).slice(0, 40)}`;
+    } catch (e) { return 'could not reach Google'; }
+  }
+  async emailStatus() {
+    if (!this.env.BREVO_API_KEY || !this.env.MAIL_FROM) return 'keys missing';
+    try {
+      const res = await fetch('https://api.brevo.com/v3/senders', { headers: { 'api-key': this.env.BREVO_API_KEY, Accept: 'application/json' } });
+      if (res.status === 401 || res.status === 403) return 'Brevo rejects the API key';
+      if (!res.ok) return `unexpected answer: ${res.status}`;
+      // Brevo accepts mail from an unknown sender and then quietly drops it, so check the sender too.
+      const from = ((await res.json()).senders || []).find((x) => String(x.email).toLowerCase() === this.env.MAIL_FROM.toLowerCase());
+      return from ? (from.active ? 'ok' : 'the MAIL_FROM sender is not verified in Brevo') : 'MAIL_FROM is not a sender in Brevo';
+    } catch (e) { return 'could not reach Brevo'; }
   }
 
   // ---------- Email codes ----------
@@ -198,14 +233,8 @@ export class Accounts {
     if (!code) return back('auth_error=cancelled');
     let email = null;
     try {
-      const res = await fetch('https://oauth2.googleapis.com/token', {
-        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          code, client_id: this.env.GOOGLE_CLIENT_ID, client_secret: this.env.GOOGLE_CLIENT_SECRET,
-          redirect_uri: url.searchParams.get('callback'), grant_type: 'authorization_code', code_verifier: flow.verifier
-        })
-      });
-      const data = await res.json();
+      const { status, data } = await this.googleToken({ code, redirect_uri: url.searchParams.get('callback'), code_verifier: flow.verifier });
+      if (!data.id_token) throw new Error(`${status} ${data.error}: ${data.error_description}`);
       // The token comes straight from Google over HTTPS, so its claims can be read without checking the signature.
       const c = JSON.parse(new TextDecoder().decode(unb64u(data.id_token.split('.')[1])));
       const ok = /^(https:\/\/)?accounts\.google\.com$/.test(c.iss) && c.aud === this.env.GOOGLE_CLIENT_ID && c.nonce === flow.nonce && c.exp * 1000 > Date.now();
@@ -215,6 +244,13 @@ export class Accounts {
     const grant = random();
     this.sql.exec('INSERT INTO grants (hash, email, challenge, exp) VALUES (?, ?, ?, ?)', await sha(grant), email, flow.challenge, Date.now() + GRANT_TTL);
     return back('auth=' + grant);
+  }
+  async googleToken(fields) {
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: this.env.GOOGLE_CLIENT_ID, client_secret: this.env.GOOGLE_CLIENT_SECRET, grant_type: 'authorization_code', ...fields })
+    });
+    return { status: res.status, data: await res.json() };
   }
   async googleFinish(body) {
     const [hash, challenge] = await Promise.all([sha(String(body.grant || '')), sha(String(body.verifier || ''))]);
