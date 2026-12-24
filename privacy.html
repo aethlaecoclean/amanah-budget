@@ -16,33 +16,33 @@
   </header>
   <main class="doc">
     <h1>Privacy policy</h1>
-    <p class="lead">We keep your email address so you can sign in. Your budget stays on your device unless you turn on sync, which encrypts it first.</p>
-    <p class="muted">Last updated 22 December 2026</p>
+    <p class="lead">Your budget is saved on your device, with an encrypted backup on our server that we can't read. We hold your email address only if you give us one.</p>
+    <p class="muted">Last updated 24 December 2026</p>
     <h2>What stays on your device</h2>
     <p>Your name, budget, transactions, goals, trips, debts and Zakat details are saved in your browser on your own device. Signing out keeps them there. We don't encrypt them on the device, so use a screen lock.</p>
     <h2>What our server stores</h2>
     <ul>
-      <li><b>Your email address</b>, and when you signed up, until you delete your account.</li>
+      <li><b>Your passkey's public half</b>, and when you set up. It lets us recognise your passkey and can't be used to sign in as you. Your face, fingerprint and PIN never leave your device.</li>
+      <li><b>Your email address</b>, if you add one as a fallback, until you delete your account.</li>
       <li><b>Sign-ins and codes</b>, in a scrambled form that can't be turned back. A sign-in ends 90 days after its last use online. A code works for 10 minutes.</li>
-      <li><b>Scrambled copies of your email and internet (IP) address</b> when you ask for a code, to stop people requesting too many. We stop using these after a day and then clear them.</li>
-      <li><b>If you turn on sync:</b> an encrypted copy of your budget. Only someone with your sync code can read it, and we don't have that code.</li>
+      <li><b>Scrambled copies of your email and internet (IP) address</b> when you ask for a code or use a passkey online, to stop people trying too many times. We stop using these after a day and then clear them.</li>
+      <li><b>An encrypted backup of your budget.</b> Only your recovery code can open it. We may hold a copy of that code locked by your passkey, which we can't unlock. You can turn the backup off in Settings, which stops it updating. Deleting your account removes it.</li>
       <li><b>If you turn on notifications:</b> your device's notification address, and the text and time of your reminders so we can send them. We can read this text. You can turn off names and amounts in Settings. Reminders are cleared about 30 days after their date.</li>
     </ul>
-    <h2>Google sign-in</h2>
-    <p>If you choose Continue with Google, we ask Google only for your email address and confirmation that it's verified. We use it to create your account and sign you in, and for nothing else. We don't get your password, contacts, files or emails. We don't keep any Google access keys, and we don't share the address Google gives us, except with the hosting service below that stores it for us.</p>
     <h2>Services that help run the app</h2>
     <ul>
       <li><b>Cloudflare</b> runs our server and stores the data listed above.</li>
-      <li><b>Brevo</b> sends the code emails, so it receives your email address and the code. It isn't used if you sign in with Google.</li>
+      <li><b>Brevo</b> sends the code emails, so it receives your email address and the code. It isn't used if you only use a passkey.</li>
       <li><b>GitHub</b> hosts the app's pages.</li>
+      <li><b>Your passkey manager</b>, such as Apple's or Google's, keeps your passkey and may copy it to your other devices.</li>
       <li><b>Your browser's notification service</b>, such as Apple's or Google's, delivers reminders. They are encrypted on the way.</li>
     </ul>
     <p>Like any website, these services see your IP address when your device connects, and may keep their own logs. They may handle data outside your country.</p>
     <h2>What we don't do</h2>
     <p>We don't sell your data, show ads, use tracking or analytics, or use your data to train AI.</p>
     <h2>Deleting your data</h2>
-    <p>Go to <b>Settings → Your account → Delete account</b>. This removes your email address and sign-ins from our server and erases the budget on that device. Budgets on your other devices stay there until you clear them.</p>
-    <p>An encrypted synced copy isn't linked to your account and may be shared with your household, so deleting your account doesn't remove it. It can't be read without the sync code.</p>
+    <p>Go to <b>Settings → Your account → Delete account</b>. This removes your passkeys, email address, sign-ins and online backup from our server, and erases the budget on that device. Remove the passkey itself in your device's password settings. Budgets on your other devices stay there until you clear them.</p>
+    <p>If you share a budget with someone, their own devices keep their copy and may put the encrypted backup back.</p>
     <h2>Changes and questions</h2>
     <p>If this policy changes, we'll update this page and the date above. For questions or requests, <a href="https://github.com/aethlaecoclean/amanah-budget/issues">open an issue on GitHub</a>. Issues are public, so please don't include personal details.</p>
     <footer><a href="about.html">About</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="./">Open the app</a></footer>

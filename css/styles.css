@@ -561,12 +561,16 @@ tr.dup td { opacity: .55; }
 /* ---------- Sign-in ---------- */
 body.locked .top-actions, body.locked .tabbar, body.locked .fab { display: none; }
 body.locked { padding-bottom: 24px; }
-.gate { min-height: calc(100vh - 110px); min-height: calc(100dvh - 110px); display: grid; place-items: center; padding: 12px 0; }
+#gate { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: var(--bg); padding: env(safe-area-inset-top) var(--gut) env(safe-area-inset-bottom); }
+.gate-top { display: flex; align-items: center; gap: 10px; height: 56px; font-weight: 750; font-size: 1.2rem; font-stretch: 118%; letter-spacing: -.02em; }
+.gate-top img { border-radius: 9px; } .gate-top small { font-weight: 450; font-size: 1em; color: var(--muted); }
+.gate { min-height: calc(100% - 76px); display: grid; place-items: center; padding: 8px 0 20px; }
+.gate-wait { text-align: center; color: var(--muted); margin: 0; } #gate > .gate-wait { padding-top: 40vh; }
+.gate-codebox { background: var(--surface-2); border-radius: 14px; padding: 16px 12px; margin-bottom: 12px; text-align: center; font-weight: 700; font-size: 1.12rem; letter-spacing: .05em; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.gate-gap { margin-top: 12px; }
 .gate-card { width: 100%; max-width: 420px; background: var(--surface); border-radius: 26px; padding: 28px 24px; }
 .gate-card h1 { font-size: 1.75rem; font-weight: 750; font-stretch: 116%; letter-spacing: -.02em; text-wrap: balance; }
-.gate-card > p:not(.hint) { color: var(--muted); margin: 10px 0 20px; } .gate-card p b { color: var(--text); overflow-wrap: anywhere; }
-.gate-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .88rem; margin: 16px 0; }
-.gate-or::before, .gate-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.gate-card > p:not(.hint):not(.gate-wait) { color: var(--muted); margin: 10px 0 20px; } .gate-card p b { color: var(--text); overflow-wrap: anywhere; }
 .gate-card input[type=email] {
   width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); min-height: 46px; outline: none; font-size: 16px;
 }

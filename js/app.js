@@ -14,7 +14,7 @@ import { rank } from './features.js';
 import { icon } from './icons.js';
 import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.4.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -1300,7 +1300,7 @@ VIEWS.settings = () => {
       <button class="btn block soft" data-act="export-ics">${icon('calendar', 18)} Add bills &amp; Zakat date to Calendar</button>
     </div>
     <p class="hint">Last backup: <b>${st.lastBackup ? fmtDate(st.lastBackup) : 'never'}</b></p>
-    <p class="hint">Your data lives only in this browser on this device (${S.transactions.length} transactions). Export a backup regularly — clearing browser data or uninstalling deletes it. Restore the file on another device to move your budget.</p>
+    <p class="hint">Your data is saved in this browser on this device (${S.transactions.length} transactions). ${Sync.isOn() ? 'An encrypted copy is backed up online. Exporting a file now and then gives you a second backup.' : 'Clearing browser data or uninstalling deletes it, so export a backup regularly.'}</p>
     <p class="hint" id="persist-status"></p>
   </div>
   <div class="card">
@@ -1858,18 +1858,18 @@ function syncStatusHtml() {
 function syncCardHtml() {
   if (!Sync.isOn()) return `<div class="card">
     <div class="card-head"><h3>Sync &amp; notifications</h3></div>
-    <p style="margin-top:0">Keep this budget in step across your phones (and your family's), and get bill &amp; Zakat reminders as notifications. Uses your own free Cloudflare sync server.</p>
+    <p style="margin-top:0">Keep an encrypted backup, use this budget on more than one device (or with your family), and get bill &amp; Zakat reminders as notifications.</p>
     <label class="field"><span>Sync server address</span><input id="sync-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://amanah-sync.yourname.workers.dev" value="${esc(Sync.lastUrl())}"></label>
-    <div class="stack"><button class="btn block" data-act="sync-create">Start syncing from this device</button><button class="btn block ghost" data-act="sync-join">Join with a sync code</button></div>
+    <div class="stack"><button class="btn block" data-act="sync-create">Start syncing from this device</button><button class="btn block ghost" data-act="sync-join">Join with a recovery code</button></div>
     <p class="hint"><b>Start</b> on the phone that already has your budget. <b>Join</b> on every other device — its current data is replaced by the synced budget.</p>
   </div>`;
   const c = Sync.config(); const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   return `<div class="card">
     <div class="card-head"><h3>Sync &amp; notifications</h3></div>
     <div id="sync-status">${syncStatusHtml()}</div>
-    <div class="stat" style="margin:10px 0"><div class="lbl">Sync code — enter it on your other devices</div><div class="val" id="sync-code" style="letter-spacing:.05em">•••••-•••••-•••••-•••••-•••••</div></div>
+    <div class="stat" style="margin:10px 0"><div class="lbl">Recovery code: opens your backup, and joins other devices</div><div class="val" id="sync-code" style="letter-spacing:.05em">•••••-•••••-•••••-•••••-•••••</div></div>
     <div class="row wrap"><button class="btn sm ghost" data-act="sync-show">Show</button><button class="btn sm ghost" data-act="sync-copy">Copy</button><button class="btn sm soft" data-act="sync-now">${icon('sync', 16)} Sync now</button></div>
-    <p class="hint">Keep this code private and safe: it unlocks your budget. Data is encrypted with it on your phone before upload, so the server can't read it.</p>
+    <p class="hint">Keep this code private and safe: anyone who has it can open your backup. Data is encrypted with it on your phone before upload, so the server can't read it.</p>
     <div class="divider"></div>
     <div class="toggle"><div class="t-text"><b>Notifications on this device</b><small>Bill reminders and your Zakat due date${ios ? '. iPhone: open the app from its Home Screen icon (iOS 16.4+)' : ''}.</small></div>${switchHtml('data-change="notify-toggle"', Sync.notifyOn())}</div>
     <div class="toggle"><div class="t-text"><b>Show names &amp; amounts</b><small>"Rent · $2,100 due tomorrow" vs "A bill is due tomorrow". The reminder text is kept on your sync server so it can send it on time.</small></div>${switchHtml('data-change="notify-names"', S.settings.notifyNames !== false)}</div>
@@ -1914,8 +1914,8 @@ async function uploadRemindersNow(force) {
 }
 
 function showCodeModal(code, first) {
-  openModal(`${modalHead(first ? 'Sync is on ✓' : 'Your sync code')}
-    <p style="margin-top:0">${first ? 'Your budget is now encrypted and synced. ' : ''}To add another phone, install the app there, open <b>Settings → Sync</b>, enter the same server address, tap <b>Join with a sync code</b> and type:</p>
+  openModal(`${modalHead(first ? 'Sync is on ✓' : 'Your recovery code')}
+    <p style="margin-top:0">${first ? 'Your budget is now encrypted and synced. ' : ''}To add another phone, install the app there, open <b>Settings → Sync</b>, enter the same server address, tap <b>Join with a recovery code</b> and type:</p>
     <div class="stat" style="text-align:center;margin:12px 0"><div class="val" style="font-size:1.15rem;letter-spacing:.06em;word-break:break-all">${esc(code)}</div></div>
     <p class="hint">⚠️ Save it in your password manager or write it down. Without it, a new device can't join, and nobody (including us) can recover it.</p>
     <div class="modal-actions"><button class="btn ghost" id="cm-copy">Copy code</button><button class="btn" data-close>I've saved it</button></div>`, {
@@ -1926,6 +1926,10 @@ function showCodeModal(code, first) {
 // Reminders are tied to this account's sync code, so they must stop when the account leaves the device.
 const quietDevice = async () => { if (Sync.isOn() && Sync.notifyOn()) await Sync.disableNotifications(); };
 Object.assign(ACTIONS, {
+  'auth-lock': () => Auth.lock(),
+  'auth-add': (el) => Auth.addPasskey().then(() => { toast('Passkey added'); rerender(); }).catch((e) => { Auth.ready(); alert(e.name === 'NotAllowedError' ? "Your device didn't finish that. Check that a screen lock is switched on, then try again." : e.message); el.disabled = false; }),
+  'auth-link': () => Auth.linkBackup().then(() => rerender()),
+  'auth-email': () => Auth.addEmail().then((ok) => { if (ok) toast('Fallback email added'); rerender(); }),
   'auth-out': async (el) => {
     const waiting = Sync.isOn() ? Sync.pending() : 0;
     if (!confirm(`Sign out on this device? Your budget stays saved here for when you sign back in.${waiting ? ` ${waiting} change${waiting === 1 ? '' : 's'} will sync then.` : ''}`)) return;
@@ -1937,11 +1941,12 @@ Object.assign(ACTIONS, {
     try { await quietDevice(); await Auth.signOut(true); } catch (e) { el.disabled = false; alert(e.message); }
   },
   'auth-delete': async (el) => {
-    if (!confirm('Delete your account and erase the budget on this device? This can\'t be undone. Export a backup first if you might need it.')) return;
+    if (!confirm('Delete your account, your online backup and the budget on this device? This can\'t be undone. Export a backup first if you might need it. Anyone sharing this budget keeps their own copy.')) return;
     if (prompt('Type DELETE to confirm') !== 'DELETE') return;
     el.disabled = true;
     try {
-      await quietDevice(); await Auth.deleteAccount();
+      await quietDevice(); if (Sync.isOn()) await Sync.erase();
+      await Auth.deleteAccount();
       Sync.disconnect(); await DB.replaceAll({}); Auth.forget();
     } catch (e) { el.disabled = false; alert(e.message); }
   },
@@ -1954,18 +1959,18 @@ Object.assign(ACTIONS, {
   },
   'sync-join': async (el) => {
     const url = $('#sync-url').value;
-    const code = prompt('Enter the 25-character sync code from your other device:');
+    const code = prompt('Enter the 25-character recovery code from your other device:');
     if (!code) return;
     if (!confirm('Joining replaces the budget on THIS device with the synced budget. Continue?')) return;
     el.disabled = true; el.textContent = 'Joining…';
     try { await Sync.join(url, code); toast('Joined — your budget is synced'); go('budget'); }
-    catch (e) { el.disabled = false; el.textContent = 'Join with a sync code'; alert(e.message); }
+    catch (e) { el.disabled = false; el.textContent = 'Join with a recovery code'; alert(e.message); }
   },
   'sync-show': () => { const el = $('#sync-code'); if (el) el.textContent = Sync.config().code; },
-  'sync-copy': () => navigator.clipboard?.writeText(Sync.config().code).then(() => toast('Sync code copied')).catch(() => showCodeModal(Sync.config().code)),
+  'sync-copy': () => navigator.clipboard?.writeText(Sync.config().code).then(() => toast('Recovery code copied')).catch(() => showCodeModal(Sync.config().code)),
   'sync-now': () => Sync.syncNow().then((r) => { toast(r ? `Synced · ${r.pushed} sent, ${r.pulled} received` : 'Synced'); rerender(); }).catch((e) => toast('Sync failed: ' + e.message)),
   'sync-off': async () => {
-    if (!confirm('Stop syncing on this device? Your budget stays here, and other devices keep syncing with each other.')) return;
+    if (!confirm('Stop syncing on this device? Your online backup stops updating from here. Your budget stays on this device, and other devices keep syncing with each other.')) return;
     await Sync.disableNotifications(); Sync.disconnect(); S.syncStatus = null; rerender(); toast('Sync stopped on this device');
   },
   'notify-test': () => Sync.testNotification().then((r) => toast(r.sent ? `Test sent to ${r.sent} device${r.sent === 1 ? '' : 's'}` : 'No devices with notifications on')).catch((e) => toast('Failed: ' + e.message))
@@ -2019,6 +2024,7 @@ async function main() {
     await DB.openDB(Auth.scope());
     await loadAll();
   } catch (e) {
+    Auth.open();
     $('#view').innerHTML = `<div class="card"><h3>Storage unavailable</h3><p>This browser blocked local storage (private browsing mode can do this). ${esc(e.message || e)}</p></div>`;
     return;
   }
@@ -2028,14 +2034,17 @@ async function main() {
     reload: async () => { await loadAll(); applyTheme(); await processSchedules(); safeRerender(); },
     status: (st, msg) => { S.syncStatus = { s: st, msg }; const el = $('#sync-status'); if (el) el.innerHTML = syncStatusHtml(); },
     afterSync: () => uploadRemindersNow(false),
-    headers: Auth.headersFor, signIn: Auth.expired
+    signIn: Auth.expired
   }, Auth.scope());
   Engage.install();
   Trips.install();
+  await Auth.finishRestore();
+  Auth.open();
+  Auth.watch();
   const posted = await processSchedules();
   render();
   HOOKS.afterBoot.forEach((f) => f());
-  const autoSync = () => { if (Sync.isOn() && navigator.onLine !== false) Sync.syncNow().catch(() => {}); };
+  const autoSync = async () => { if (navigator.onLine !== false) await Auth.continueBackup(); if (Sync.isOn() && navigator.onLine !== false) Sync.syncNow().catch(() => {}); };
   autoSync();
   window.addEventListener('online', autoSync);
   setInterval(() => { if (document.visibilityState === 'visible') autoSync(); }, 60000);

@@ -1,6 +1,6 @@
 # Qist Budget
 
-*Qist* (قسط) means a fair share. This is a zero-based budgeting app with Zakat & Sadaqah tracking. Anyone can sign up for free with Google or an emailed code, and nothing opens until they do. After that it runs on your own device, online or offline, with no fees and no external libraries. Your budget is stored in your browser's IndexedDB. It only leaves the device if you turn on sync, which encrypts it first.
+*Qist* (قسط) means a fair share. This is a zero-based budgeting app with Zakat & Sadaqah tracking. Anyone can set it up for free with a passkey (Face ID, fingerprint or device PIN), and nothing opens until they do. After that it runs on your own device, online or offline, with no fees and no external libraries. Your budget is stored in your browser's IndexedDB, and an encrypted backup goes to the sync server so a lost device doesn't mean a lost budget.
 
 ## What's inside
 
@@ -18,7 +18,8 @@ amanah-budget/
 ├── js/trips.js       Umrah & Hajj trip budgets
 ├── js/utils.js       Money, dates, Hijri conversion
 ├── js/sync.js        Encrypted sync + notifications
-├── js/auth.js        Sign-up screen, sign-in and accounts
+├── js/auth.js        Setting up, unlocking and getting a budget back
+├── js/passkey.js     Face ID / fingerprint / PIN (WebAuthn)
 ├── worker/           Cloudflare server: accounts, sync & push
 └── icons/            App icons
 ```
@@ -95,20 +96,23 @@ Browsers can delete stored data if you clear site data, uninstall the app, or (o
 
 ## 6. Updating the app
 
-If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.3.1`). Then open the app twice on each device: once to download the new version, and once to use it.
+If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.4.1`). Then open the app twice on each device: once to download the new version, and once to use it.
 
 ---
 
-## Accounts & sign-in
+## Unlocking and backup
 
-- **Sign up** with *Continue with Google*, or type your email and enter the 6-digit code you're sent. The same email is the same account either way.
-- **Existing budgets are kept.** The first account to sign in on a device takes over the budget already saved there. A different account on the same device gets its own separate budget and can't open the first one in the app.
-- **Offline still works.** You need the internet once to sign in. After that the app opens offline, and stays signed in as long as it goes online at least once every 90 days.
-- **An account does not move your budget between devices.** For that, use sync below. The sync code is still needed, because the server can't read your budget.
-- **What sign-in protects:** it controls who can open the app and use the sync server. It doesn't encrypt what's saved on the device itself, so keep a screen lock on your phone.
-- Sign out, sign out everywhere and delete your account are under **Settings → Your account**.
+- **Set up** with one tap and your Face ID, fingerprint or device PIN. That makes a *passkey*, and turns on the encrypted backup. Qist locks when you close it or leave it for 5 minutes, and unlocks offline.
+- **Recovery code.** You're shown a 25-character code once at setup, and it's always in Settings. It is the sync code: it encrypts the backup, and also joins other devices.
+- **New device, same Apple, Google or password manager account:** tap *I already use Qist*, then *Use my passkey*. The passkey opens the backup by itself.
+- **Different kind of phone, or lost passkey:** use the recovery code. Without the passkey and the code, nobody can open the backup.
+- **Emailed code (fallback).** It gets you past the lock, but can't open a backup on a new device, because the server can't read it. Add the email under *Settings → Your account*.
+- **Existing budgets are kept.** The first account set up on a device takes over the budget already saved there. Another account on the same device gets its own.
+- **What the lock protects:** it controls who can open the app. It doesn't encrypt what's saved on the device itself, so keep a screen lock on your phone.
 
-Sign-in is switched on by the server's `SIGN_IN` setting: see **[worker/README.md](worker/README.md)**. Until then the app opens without it.
+Passkeys that open the backup need iOS 18.4, a recent Android with Chrome, macOS 15 or an updated Windows 11. On anything older the lock may still work, with the recovery code for restoring. Passkeys belong to the app's web address, so moving it to a new domain means everyone sets up again.
+
+How it works: the passkey's PRF secret locks a copy of the recovery code, which is stored with the account. The server holds public keys and that locked copy, and can't open either the copy or the backup. Setup on the server side is in **[worker/README.md](worker/README.md)**.
 
 ---
 
@@ -117,8 +121,8 @@ Sign-in is switched on by the server's `SIGN_IN` setting: see **[worker/README.m
 Your budget can sync, end-to-end encrypted, between your phones (and your spouse's), and the app can send bill and Zakat reminders as notifications. You need your own free Cloudflare sync server: follow **[worker/README.md](worker/README.md)**, which takes about 10 minutes and works from a phone.
 
 Then, in the app:
-1. On the phone that has your budget: **Settings → Sync & notifications**. Paste your server address and tap **Start syncing from this device**. You'll get a **sync code**: save it in your password manager.
-2. On each other device: install the app, paste the same address, tap **Join with a sync code** and enter the code.
+1. On the phone that has your budget: **Settings → Sync & notifications** (already on if you set up a passkey). Paste your server address and tap **Start syncing from this device**. You'll get a **recovery code**: save it in your password manager.
+2. On each other device: install the app, paste the same address, tap **Join with a recovery code** and enter the code.
 3. Turn on **Notifications on this device**. On iPhone this only works in the app opened from its Home Screen icon, on iOS 16.4 or later.
 
 How it works:

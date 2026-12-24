@@ -1,7 +1,7 @@
 # Qist Budget sync server
 
 A small Cloudflare Worker (free plan) that does three jobs:
-- **Accounts.** It checks Google sign-ins and emails sign-up codes. It stores email addresses, plus hashes of sign-in tokens and codes.
+- **Accounts.** It checks passkeys and emails fallback codes. It stores passkey public keys, any fallback email addresses, and hashes of sign-in tokens and codes.
 - **Encrypted sync.** It stores budget records that the app has already encrypted, so it can't read them.
 - **Push notifications.** It sends your bill and Zakat reminders on time.
 
@@ -25,41 +25,25 @@ Then, in the app, go to **Settings → Sync & notifications**, paste the address
 
 Every future change pushed to the GitHub repo redeploys the Worker automatically.
 
-## Turn on sign-up
+## Passkeys and emailed codes
 
-Sign-in needs two things: the keys below for each method, and `SIGN_IN` in both `wrangler.toml` files. Set it to `"google,email"`, or just one of them, once the keys are saved and Google is published. **When that change deploys, the app asks everyone to sign in**, so test it yourself straight away.
+`SIGN_IN` in both `wrangler.toml` files decides how people get in:
+- `"passkey,email"`: a passkey, with an emailed code as the fallback.
+- `"passkey"`: no emails.
+- `"off"`: the app opens without signing in. Use this if something goes wrong; it also releases devices that are already locked.
 
-Add keys in Cloudflare under **Workers & Pages → amanah-sync → Settings → Variables and Secrets → Add**. Always pick type **Secret** (plain variables are wiped by the next deploy), then tap **Deploy**. Never put these keys in this repository.
+Passkeys need no keys or accounts anywhere. If the app moves to a new address, change `APP_URLS` in both files. Everyone then has to set up again, because passkeys belong to an address. If you change what the app or server stores, update `privacy.html` to match.
 
-### Email codes (Brevo, free for 300 emails a day, no card)
+### Emailed codes (Brevo, free for 300 emails a day, no card)
+The app offers emailed codes only while Brevo accepts the key and the sender, so this can be done any time.
 1. Sign up at **brevo.com**.
-2. Under **Senders, Domains & Dedicated IPs**, add your own domain and the DNS records Brevo shows you, then add a sender on it, such as `qist@yourdomain`. A Gmail sender also works, but Brevo swaps the address for one of its own and codes are more likely to land in spam.
+2. Under **Senders, Domains & Dedicated IPs → Senders**, add the address the codes come from and verify it. An address on your own domain is best. A Gmail address works, but Brevo swaps it for one of its own and codes are more likely to land in spam.
 3. Under **SMTP & API → API keys**, create a key.
-4. Add two secrets: `BREVO_API_KEY` (the key) and `MAIL_FROM` (the sender address).
-
-### Continue with Google (free)
-1. At **console.cloud.google.com**, create a project called *Qist Budget*.
-2. Open **Google Auth Platform**, enter the app name and your email, and choose **External**.
-3. On **Branding**, fill in every field below and save. Google hides the publish button until this page is complete. The three pages must be live first, so merge and deploy the app before this step.
-   - App name: `Qist Budget`
-   - User support email and developer contact: your own email. People signing in can see the support email.
-   - App logo: leave empty. Adding one means Google has to review the app.
-   - Application home page: `https://aethlaecoclean.github.io/amanah-budget/about.html`
-   - Privacy policy link: `https://aethlaecoclean.github.io/amanah-budget/privacy.html`
-   - Terms of service link: `https://aethlaecoclean.github.io/amanah-budget/terms.html`
-   - Authorised domains: `aethlaecoclean.github.io` and `aethlaecoclean.workers.dev`
-4. On **Audience**, choose **Publish app**. Until then only test users can sign in. The app only asks for the email address, so Google's app review isn't required, though Google may show the web address instead of the app's name.
-5. Under **Clients**, create a client of type **Web application** with this authorised redirect URI, using your Worker's address:
-   `https://amanah-sync.aethlaecoclean.workers.dev/v1/auth/google/callback`
-6. Add two secrets: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-
-If you change what the app or server stores, update `privacy.html` to match. If the app moves to a new address, change `APP_URLS` in both `wrangler.toml` files.
-
-### Check the keys before switching on
-Open `https://amanah-sync.aethlaecoclean.workers.dev/v1/auth/status`. Both methods should say `ok`. If not, it says which key Google or Brevo is refusing. This works while `SIGN_IN` is `"off"`.
+4. In Cloudflare, open **Workers & Pages → amanah-sync → Settings → Variables and Secrets** and add `BREVO_API_KEY` (the key) and `MAIL_FROM` (exactly the sender address). Pick type **Secret**, because plain variables are wiped by the next deploy, then tap **Deploy**. Never put these in this repository.
+5. Open `https://amanah-sync.aethlaecoclean.workers.dev/v1/auth/status`. It should say `ok`. If not, it says what Brevo is refusing.
 
 ### Limits built in
-A code works once, for 10 minutes, on the device that asked for it, with 5 tries. Each address gets 5 codes an hour, each internet connection 20 an hour, and the server sends 280 a day at most, so it can't go over Brevo's free allowance. To switch sign-in off again, set `SIGN_IN` back to `"off"`.
+A code works once, for 10 minutes, on the device that asked for it, with 5 tries. Each address gets 5 codes an hour, each internet connection 20 an hour, and the server sends 280 a day at most, so it can't go over Brevo's free allowance.
 
 ## Optional: lock it to your app
 In the Worker's **Settings → Variables and Secrets**, add a **Secret** named `ALLOWED_ORIGIN` with the value `https://aethlaecoclean.github.io`. Browsers on other websites can then no longer use your server.

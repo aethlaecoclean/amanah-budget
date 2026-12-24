@@ -14,8 +14,12 @@ const unb64u = (str) => { str = str.replace(/-/g, '+').replace(/_/g, '/'); while
 
 let cfg = null;                     // loaded by init() once we know whose budget this is: { url, code, seq, last, deviceId }
 let outbox = {};                    // "store|id" -> change counter
+let headers = () => ({});                // proof of being signed in, set by auth.js
+export const setHeaders = (fn) => { headers = fn; };
 let keys = null, timer = null, running = null, hooks = {};
 
+// The sync settings saved for one of this device's budgets, before init() has opened it.
+export function stored(scope) { try { const c = JSON.parse(localStorage.getItem(`amanah-sync${scope}-cfg`)); return c && c.url && c.code ? c : null; } catch (e) { return null; } }
 export const isOn = () => !!(cfg && cfg.url && cfg.code);
 export const config = () => cfg;
 export const pending = () => Object.keys(outbox).length;
@@ -69,7 +73,7 @@ async function open(blob, k = keys) {
 
 async function api(method, path, body, url = cfg.url, token = keys.token) {
   const res = await fetch(url + path, {
-    method, headers: { Authorization: 'Bearer ' + token, ...hooks.headers?.(url), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    method, headers: { Authorization: 'Bearer ' + token, ...headers(url), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await res.json().catch(() => ({}));
@@ -95,10 +99,12 @@ async function pushOutbox() {
   return n;
 }
 
+let lostBackup = false;
 async function pull({ includeOwn = false } = {}) {
   let applied = 0, more = true;
   while (more) {
     const r = await api('GET', `/v1/sync/pull?since=${cfg.seq || 0}`);
+    if (r.head < (cfg.seq || 0)) lostBackup = true; // someone sharing this budget deleted it: put our copy back
     const byStore = {};
     for (const c of r.changes) {
       let p; try { p = await open(c.b); } catch (e) { continue; }
@@ -129,6 +135,7 @@ export function syncNow() {
       const pushed = await pushOutbox();
       const pulled = await pull();
       cfg.last = Date.now(); saveCfg();
+      if (lostBackup) { lostBackup = false; await markAll(); }
       hooks.status?.('ok');
       if (pulled) await hooks.reload?.();
       await hooks.afterSync?.({ pushed, pulled });
@@ -164,13 +171,19 @@ export async function create(url, code) {
   return syncNow();
 }
 
-export async function join(url, code) {
+// Makes sure a recovery code opens a backup, without changing anything here.
+export async function check(url, code) {
   url = cleanUrl(url); await ping(url);
-  if (normCode(code).length !== 25) throw new Error('A sync code has 25 letters and numbers.');
+  if (normCode(code).length !== 25) throw new Error('The recovery code has 25 letters and numbers.');
   const k = await deriveKeys(code);
   const probe = await api('GET', '/v1/sync/pull?since=0', null, url, k.token);
-  if (!probe.changes.length) throw new Error('No budget found for this sync code. Check the code, or start syncing on your main device first.');
-  try { await open(probe.changes[0].b, k); } catch (e) { throw new Error('That sync code doesn\'t match the data on the server.'); }
+  if (!probe.changes.length) throw new Error('No budget found for this recovery code. Check the code, or turn on sync on your main device first.');
+  try { await open(probe.changes[0].b, k); } catch (e) { throw new Error('That recovery code doesn\'t match the backup.'); }
+  return { url, k };
+}
+
+export async function join(url, code) {
+  let k; ({ url, k } = await check(url, code));
   cfg = { url, code: fmtCode(code), seq: 0, last: 0, deviceId: b64u(crypto.getRandomValues(new Uint8Array(9))) };
   keys = k; saveCfg(); LS.set('lastUrl', url);
   outbox = {}; saveOutbox();
@@ -179,6 +192,13 @@ export async function join(url, code) {
   cfg.last = Date.now(); saveCfg();
   await hooks.reload?.();
   return true;
+}
+
+// Deletes the online backup and any reminders waiting to be sent.
+export async function erase() {
+  await ensureKeys(); clearTimeout(timer);
+  await api('POST', '/v1/push/reminders', { reminders: [] });
+  await api('POST', '/v1/sync/erase', {});
 }
 
 export function disconnect() {
