@@ -421,6 +421,8 @@ tr.dup td { opacity: .55; }
 /* ---------- Home sections ---------- */
 .home-grid { display: flex; flex-direction: column; } .col-a, .col-b { display: contents; }
 .home-grid > * > .checkin { order: 1; } .home-grid > * > .for-you { order: 2; } .o-bills { order: 3; } .o-period { order: 4; } .report-link { order: 5; }
+.login-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; margin-bottom: 12px; font-weight: 600; }
+.modal .login-bar { margin: 14px 0 0; }
 .ask-bar { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; margin-bottom: 8px; text-align: left; background: var(--surface); border: 0; color: var(--muted); transition: transform .25s var(--ease); }
 .ask-bar:active { transform: scale(.985); }
 .ask-spark, .a-logo, .msg-av { flex: none; display: grid; place-items: center; background: var(--lime); color: var(--ink); }

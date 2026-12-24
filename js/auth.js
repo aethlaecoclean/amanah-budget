@@ -3,6 +3,9 @@
 // Main way in: a passkey (Face ID, fingerprint or device PIN). Fallbacks: an emailed code, and the
 // recovery code. The recovery code is the sync code: it is what encrypts the online backup.
 //
+// New people start straight away, as guests. Once they have saved something real, join() asks them to
+// sign up to carry on, and what they entered becomes their account's budget.
+//
 // Budgets stay on the device. The first account set up here takes over the budget already saved in
 // this browser; any other account gets its own separate one.
 import { $, esc, download } from './utils.js';
@@ -27,6 +30,12 @@ const LS = {
 // amanah-auth-wrapped  the recovery code its passkey can already open
 
 export const account = () => LS.get('session')?.account || null;
+// Using the app without an account, on a device no account has claimed, while the server asks for one.
+export const guest = () => !account() && !LS.get('owner') && LS.get('gate')?.required === true;
+// An account already owns the budget on this device.
+export const claimed = () => !!LS.get('owner');
+// An emailed code is still waiting to be typed in.
+export const midway = () => (LS.get('pending')?.exp || 0) > Date.now();
 const headersFor = (url) => { const s = LS.get('session'); return s && url === DEFAULT_URL ? { 'X-Qist-Session': s.token } : {}; };
 Sync.setHeaders(headersFor);
 
@@ -91,7 +100,7 @@ const passkeyProblem = (e) => (cancelled(e) ? "Your device didn't finish that. T
 
 // ---------- Opening the app ----------
 // Resolves once the person may go in. The cover stays up until open() is called.
-export async function gate(hasSavedBudget) {
+export async function gate() {
   window.addEventListener('storage', (e) => { if (e.key === 'amanah-auth-session') location.reload(); }); // changed in another tab
   const s = LS.get('session');
   if (s && s.exp > Date.now()) {
@@ -100,20 +109,37 @@ export async function gate(hasSavedBudget) {
     return;
   }
   LS.set('session', null);
+  if (!LS.get('owner')) return; // new here: start as a guest
   wait('Connecting…');
-  const saved = !LS.get('owner') && await hasSavedBudget();
   for (;;) {
     const server = await serverState();
     if (server.required === false) return;
-    if (server.required) { await welcome(server.methods, saved); return; }
-    if (saved) return; // offline and never told that sign-in is on: don't shut someone out of a budget they already have
+    if (server.required) { await welcome(server.methods); return; }
     await offlineScreen();
   }
 }
 
+// Asks a guest to sign up or log in, over the running app. Resolves to true once they have.
+//   saved: they have entered something, so a restored backup must not replace it without asking
+//   view: 'login' opens on getting an existing budget back
+//   asked: the person tapped a button to get here, so they can always go back
+export async function join({ saved = false, view = '', asked = false } = {}) {
+  const running = root().hidden; // already in the app: use what's known, so the cover doesn't turn up late
+  if (!running) wait('Connecting…');
+  const server = running ? LS.get('gate') || {} : await serverState();
+  if (!server.required || server.offline) { open(); return false; } // offline: leave them to it, and ask another time
+  await welcome(server.methods, { saved, view, asked });
+  await finishRestore();
+  open();
+  return !!account();
+}
+// Learns in the background whether sign-up is on. Resolves to true if that changed who counts as a guest.
+export async function refresh() { const was = guest(); const p = serverState(); checked = Promise.race([p, new Promise((r) => setTimeout(r, 2000))]); await p; return guest() !== was; }
+export let checked = Promise.resolve(); // settles once that's known, or after 2 seconds
+
 async function serverState() {
   try { const c = await call('/methods'); LS.set('gate', c); return c; }
-  catch (e) { return LS.get('gate') || (e.status === 401 || e.status === 404 ? { required: false } : {}); } // 401/404: a sync server without accounts
+  catch (e) { if (e.offline) return { ...LS.get('gate'), offline: true }; return LS.get('gate') || (e.status === 401 || e.status === 404 ? { required: false } : {}); } // 401/404: a sync server without accounts
 }
 // Runs in the background so opening the app never waits for the network.
 async function recheck() {
@@ -165,7 +191,7 @@ const offlineScreen = () => new Promise((resolve) => {
   on('g-retry', go); window.addEventListener('online', go);
 });
 
-function welcome(methods, saved) {
+function welcome(methods, { saved = false, view = '', asked = false } = {}) {
   return new Promise((resolve) => {
     const can = Passkey.supported(); const owner = LS.get('owner'); const returning = !!owner;
     const links = '<p class="gate-links"><a href="about.html">About</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></p>';
@@ -178,11 +204,11 @@ function welcome(methods, saved) {
           <div class="gate-alt">${methods.email ? '<button class="link-btn" id="g-mail">Email me a code</button>' : ''}<button class="link-btn" id="g-code">Use recovery code</button>${can ? '<button class="link-btn" id="g-other">Start a separate budget</button>' : ''}</div>${links}`);
       } else {
         const stuck = !can && !methods.email;
-        show(`<h1>${saved ? 'Protect your budget' : 'Give every dollar its fair share'}</h1>
-          <p>${stuck ? "This browser can't use Face ID, a fingerprint or a device PIN. Open Qist in an up-to-date Safari or Chrome to set it up." : `Open Qist with Face ID, your fingerprint or your device PIN. ${saved ? 'Your saved budget stays, and' : 'There is no password to remember, and'} an encrypted backup brings it back if you lose your device.`}</p>${problemBox(msg)}
-          ${can ? `<button class="btn block" id="g-new">${icon('lock', 18)} ${saved ? 'Protect my budget' : 'Set up Qist'}</button>` : ''}
-          <div class="stack">${stuck ? '' : '<span></span><button class="btn block ghost" id="g-back">I already use Qist</button>'}</div>
-          <div class="gate-alt">${methods.email ? '<button class="link-btn" id="g-mail">Use an emailed code instead</button>' : ''}${saved && (msg || stuck) ? '<button class="link-btn" id="g-later">Not now, just open my budget</button>' : ''}</div>${links}`);
+        show(`<h1>${saved ? 'Sign up to carry on' : 'Give every dollar its fair share'}</h1>
+          <p>${stuck ? "This browser can't use Face ID, a fingerprint or a device PIN. Open Qist in an up-to-date Safari or Chrome to set it up." : `${saved ? "What you've entered is saved and stays with you. " : ''}Use Face ID, your fingerprint or your device PIN. There's no password to remember, and an encrypted backup brings your budget back if you lose your device.`}</p>${problemBox(msg)}
+          ${can ? `<button class="btn block" id="g-new">${icon('lock', 18)} Sign up</button>` : ''}
+          <div class="stack">${stuck ? '' : '<span></span><button class="btn block ghost" id="g-back">Log in</button>'}</div>
+          <div class="gate-alt">${methods.email ? '<button class="link-btn" id="g-mail">Use an emailed code instead</button>' : ''}${asked || (saved && (msg || stuck)) ? '<button class="link-btn" id="g-later">Not now</button>' : ''}</div>${links}`);
       }
       act('g-new', 'Follow your device…', () => signUp(), (e) => { setTimeout(() => start(passkeyProblem(e))); return ''; });
       act('g-use', 'Follow your device…', signIn, passkeyProblem);
@@ -197,12 +223,12 @@ function welcome(methods, saved) {
     }
     function back() {
       if (can) prefetch();
-      show(`<h1>Get your budget back</h1><p>Your passkey works here if this device uses the same Apple, Google or password manager account as before.</p>${problemBox()}
+      show(`<h1>Log in</h1><p>Your passkey works here if this device uses the same Apple, Google or password manager account as before.</p>${problemBox()}
         ${can ? `<button class="btn block" id="g-use">${icon('lock', 18)} Use my passkey</button>` : ''}
         <div class="stack"><span></span><button class="btn block ghost" id="g-code">Use my recovery code</button>${methods.email ? '<button class="btn block ghost" id="g-mail">Email me a code</button>' : ''}</div>
         <div class="gate-alt"><button class="link-btn" id="g-home">Go back</button></div>`);
       act('g-use', 'Follow your device…', signIn, (e) => (cancelled(e) ? 'No Qist passkey was used. If this device has none, use your recovery code.' : e.message));
-      on('g-home', () => start()); on('g-code', byCode);
+      on('g-home', () => (view === 'login' ? resolve() : start())); on('g-code', byCode);
       on('g-mail', async () => { const s = await emailFlow(); if (s) await landed(s); else back(); });
     }
 
@@ -262,7 +288,7 @@ function welcome(methods, saved) {
       await keepCode(pass, kept);
       resolve();
     }
-    start();
+    if (view === 'login') back(); else start();
     const p = LS.get('pending'); // reading the email can make a phone close the app, so pick up where it stopped
     if (p && p.exp > Date.now() && methods.email) emailFlow({ resume: p }).then((s) => (s ? landed(s) : start()));
   });
@@ -309,7 +335,7 @@ function showCode(code) {
       <div class="row wrap"><button class="btn sm ghost" id="g-copy">${icon('copy', 16)} Copy</button><button class="btn sm ghost" id="g-file">${icon('save', 16)} Save as a file</button></div>
       <button class="btn block gate-gap" id="g-saved">I've saved it</button><p class="hint">You can see it again in Settings.</p>`);
     on('g-copy', () => navigator.clipboard?.writeText(code).then(() => { $('#g-copy').textContent = 'Copied'; }).catch(() => problem("Copying isn't available here. Write it down.")));
-    on('g-file', () => download('qist-recovery-code.txt', `Qist Budget recovery code\n\n${code}\n\nKeep this private. Anyone with it can open your budget backup.\nTo use it: open Qist on a new device, tap "I already use Qist", then "Use my recovery code".\n`, 'text/plain'));
+    on('g-file', () => download('qist-recovery-code.txt', `Qist Budget recovery code\n\n${code}\n\nKeep this private. Anyone with it can open your budget backup.\nTo use it: open Qist on a new device, tap "Log in", then "Use my recovery code".\n`, 'text/plain'));
     on('g-saved', resolve);
   });
 }
@@ -334,7 +360,7 @@ function confirmSeparate() {
   return ask(`<h1>Start a separate budget?</h1><p>This device already has a budget${o?.email ? ` for <b>${esc(o.email)}</b>` : ''}. It stays saved, and you'd start with an empty one.</p>
     <div class="stack"><button class="btn block" id="g-no">Go back</button><button class="btn block ghost" id="g-yes">Start a separate budget</button></div>`, 'g-yes', 'g-no');
 }
-const confirmReplace = () => ask(`<h1>Replace the budget on this device?</h1><p>This device has a budget from before. Your backup would replace it, and that can't be undone.</p>
+const confirmReplace = () => ask(`<h1>Replace what's on this device?</h1><p>You've already entered a budget here. Your backup would replace it, and that can't be undone.</p>
   <div class="stack"><button class="btn block" id="g-no">Go back</button><button class="btn block danger" id="g-yes">Replace it with my backup</button></div>`, 'g-yes', 'g-no');
 
 // ---------- Emailed codes ----------
@@ -387,7 +413,13 @@ export async function continueBackup() {
 
 // ---------- Settings ----------
 export function cardHtml() {
-  const a = account(); if (!a) return '';
+  const a = account();
+  if (guest()) return `<div class="card">
+    <div class="card-head"><h3>Your account</h3></div>
+    <p style="margin-top:0">You haven't signed up yet, so your budget is only on this device.</p>
+    <div class="row wrap"><button class="btn sm" data-act="auth-join">Sign up</button><button class="btn sm ghost" data-act="auth-login">Log in</button></div>
+  </div>`;
+  if (!a) return '';
   const pass = LS.get('pass' + scope()); const code = Sync.isOn() ? Sync.config().code : null; const mail = LS.get('gate')?.methods?.email;
   const waiting = LS.get('todo' + scope());
   const backup = !code ? (waiting ? 'Your backup starts when you next connect.' : 'Your online backup is off. Turn it on under Sync below, or a lost device means a lost budget.')

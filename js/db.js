@@ -14,7 +14,10 @@ let db = null;
 let onChange = null;
 export const setOnChange = (fn) => { onChange = fn; };
 export const keyOf = (name, value) => value[KEY_PATHS[name] || 'id'];
-const notify = (name, keys, deleted, opts) => { if (onChange && !(opts && opts.silent)) onChange(name, keys, deleted); };
+// Second hook: told after the user's own changes are saved. The app uses it to know when to ask for sign-up.
+let onSaved = null;
+export const setOnSaved = (fn) => { onSaved = fn; };
+const notify = (name, keys, deleted, opts) => { if (opts && opts.silent) return; onChange?.(name, keys, deleted); onSaved?.(); };
 
 // scope is '' for the original budget on this device; other accounts get a database of their own.
 export function openDB(scope = '') {
@@ -29,15 +32,6 @@ export function openDB(scope = '') {
     req.onsuccess = () => { db = req.result; resolve(db); };
     req.onerror = () => reject(req.error);
   });
-}
-
-// True when this browser already holds a budget, without creating an empty one just by looking.
-export async function exists() {
-  try {
-    if (!(await indexedDB.databases()).some((d) => d.name === DB_NAME)) return false;
-    const d = await wrap(indexedDB.open(DB_NAME));
-    try { return (await wrap(d.transaction('settings').objectStore('settings').count())) > 0; } finally { d.close(); }
-  } catch (e) { return false; }
 }
 
 const wrap = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });

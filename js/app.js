@@ -14,7 +14,7 @@ import { rank } from './features.js';
 import { icon } from './icons.js';
 import { applyMotion, dragToClose, ghostOut, num } from './motion.js';
 
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.5.0';
 const HAWL_DAYS = 354;
 const GOLD_GRAMS = 85;
 const SILVER_GRAMS = 595;
@@ -1923,9 +1923,32 @@ function showCodeModal(code, first) {
   });
 }
 
+// ---------- Asking guests to sign up ----------
+// True once someone has entered something of their own, beyond the categories every budget starts with.
+const hasEntries = () => [S.transactions, S.schedules, S.debts, S.rules, S.zakatPayments].some((x) => x.length)
+  || [...S.budgets.values()].some((b) => b.planned) || S.accounts.some((a) => a.balance)
+  || S.goals.length > 1 || S.goals.some((g) => g.trip || g.manualCurrent);
+const typing = () => $('#modal-root').classList.contains('open') || !!document.activeElement?.matches?.('input,select,textarea');
+let joining = false, putOff = false, fresh = false;
+async function joinNow(opts = {}) {
+  if (joining) return;
+  joining = true; fresh = false;
+  try {
+    const ok = await Auth.join({ saved: hasEntries(), ...opts });
+    if (!ok && !opts.asked) putOff = true; // couldn't sign up: ask again next time the app opens
+    if (S.tab) rerender();
+    if (ok) autoSync();
+  } finally { joining = false; }
+}
+// Waits until they've finished typing and closed any form, so the question never interrupts an entry.
+const askSoon = debounce(() => { if (fresh && !putOff && navigator.onLine !== false && Auth.guest() && !typing() && hasEntries()) joinNow(); }, 900);
+async function autoSync() { if (navigator.onLine !== false) await Auth.continueBackup(); if (Sync.isOn() && navigator.onLine !== false) Sync.syncNow().catch(() => {}); }
+
 // Reminders are tied to this account's sync code, so they must stop when the account leaves the device.
 const quietDevice = async () => { if (Sync.isOn() && Sync.notifyOn()) await Sync.disableNotifications(); };
 Object.assign(ACTIONS, {
+  'auth-join': () => joinNow({ asked: true }),
+  'auth-login': () => joinNow({ view: 'login', asked: true }),
   'auth-lock': () => Auth.lock(),
   'auth-add': (el) => Auth.addPasskey().then(() => { toast('Passkey added'); rerender(); }).catch((e) => { Auth.ready(); alert(e.name === 'NotAllowedError' ? "Your device didn't finish that. Check that a screen lock is switched on, then try again." : e.message); el.disabled = false; }),
   'auth-link': () => Auth.linkBackup().then(() => rerender()),
@@ -2019,7 +2042,7 @@ function bindGlobal() {
 // ====================================================================
 async function main() {
   registerServiceWorker(); // before sign-in, so updates and offline use don't depend on it
-  await Auth.gate(DB.exists);
+  await Auth.gate();
   try {
     await DB.openDB(Auth.scope());
     await loadAll();
@@ -2039,12 +2062,17 @@ async function main() {
   Engage.install();
   Trips.install();
   await Auth.finishRestore();
-  Auth.open();
-  Auth.watch();
   const posted = await processSchedules();
   render();
+  // Guests who already have a budget here, or were waiting for an emailed code, finish signing up first.
+  if (!Auth.account() && !Auth.claimed() && (hasEntries() || Auth.midway())) await joinNow();
+  Auth.open();
+  Auth.watch();
+  if (!Auth.account()) Auth.refresh().then((changed) => { if (changed) { safeRerender(); askSoon(); } });
   HOOKS.afterBoot.forEach((f) => f());
-  const autoSync = async () => { if (navigator.onLine !== false) await Auth.continueBackup(); if (Sync.isOn() && navigator.onLine !== false) Sync.syncNow().catch(() => {}); };
+  DB.setOnSaved(() => { fresh = true; askSoon(); });
+  HOOKS.onModalClosed.push(askSoon);
+  document.addEventListener('focusout', askSoon);
   autoSync();
   window.addEventListener('online', autoSync);
   setInterval(() => { if (document.visibilityState === 'visible') autoSync(); }, 60000);

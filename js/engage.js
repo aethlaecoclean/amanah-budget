@@ -1,6 +1,6 @@
 // Qist Budget v2 — Home, insights, streaks & badges, reminders, and the offline assistant.
 // Everything here runs on the device. Nothing typed into the assistant leaves the phone.
-import { scope } from './auth.js';
+import { scope, guest, checked } from './auth.js';
 import {
   S, VIEWS, ACTIONS, CHANGES, HOOKS, catMap, periodFor, planned, setPlanned, sumsInRange, catState, budgetTotals,
   isIncomeCat, catName, fundBalance, zakatCalc, zakatOwed, hawlInfo, goalStats, simulateDebts, debtCurrent,
@@ -287,6 +287,7 @@ function homeHtml() {
     : `<div class="hero-r hero-empty"><p>${t.plIncome ? `Your ${money(t.plIncome)} is ready to share. Give it jobs and watch it divide here.` : 'Plan your income and watch it divide into its shares here.'}</p><button class="btn lime" data-act="go-budget">${t.plIncome ? 'Plan your shares' : 'Plan income'}</button></div>`}
   </section>
 
+  ${guest() ? '<div class="login-bar"><span>Already use Qist?</span><button class="btn sm ghost" data-act="auth-login">Log in</button></div>' : ''}
   <div class="home-grid"><div class="col-a">
   <button class="ask-bar" data-act="ask" aria-label="Ask Qist">
     <span class="ask-spark">${icon('spark', 18)}</span><span class="ask-ph">Ask or tell Qist… “spent $40 at Woolies”</span><span class="ask-go">${icon('right')}</span>
@@ -799,6 +800,7 @@ const rerenderSoft = debounce(() => { if (!$('#modal-root').classList.contains('
 // ====================================================================
 // Name & onboarding
 // ====================================================================
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function nameModal(first) {
   openModal(`${modalHead(first ? 'Welcome to Qist Budget' : 'Your name')}
     ${first ? '<p style="margin-top:0">Qist means a fair share. Give every dollar its share, with Zakat built in, and keep it all private on your phone. Set up takes 30 seconds.</p>' : ''}
@@ -806,8 +808,10 @@ function nameModal(first) {
     ${first ? `<label class="field"><span>How often are you paid?</span><select id="n-cycle">${['monthly', 'fortnightly', 'weekly'].map((x) => `<option value="${x}" ${S.settings.periodType === x ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
       <label class="field"><span>Take-home pay per pay period (optional)</span><input id="n-pay" inputmode="decimal" placeholder="e.g. 2800"></label>` : ''}
     <div class="modal-actions"><button class="btn" id="n-save">${first ? "Let's go" : 'Save'}</button></div>
+    ${first && guest() ? '<div class="login-bar"><span>Already use Qist?</span><button class="btn sm ghost" id="n-login">Log in</button></div>' : ''}
     <p class="hint">Your name stays on this device only.</p>`, {
     onMount(m) {
+      if ($('#n-login', m)) $('#n-login', m).onclick = () => { closeModal(); ACTIONS['auth-login'](); };
       $('#n-save', m).onclick = async () => {
         setName($('#n-name', m).value.trim());
         if (first) {
@@ -837,7 +841,7 @@ export function install() {
   HOOKS.onModalClosed.push(() => { if (HOOKS.pendingRender) { HOOKS.pendingRender = false; rerender(); } });
   HOOKS.afterBoot.push(() => {
     if (!S.settings.onboarded) {
-      if (!S.transactions.length && !getName()) setTimeout(() => nameModal(true), 400);
+      if (!S.transactions.length && !getName()) Promise.all([checked, wait(400)]).then(() => { if (!$('#modal-root').classList.contains('open') && $('#gate').hidden) nameModal(true); });
       else { S.settings.onboarded = true; saveSettings(); }
     }
   });
