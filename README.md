@@ -96,15 +96,16 @@ Browsers can delete stored data if you clear site data, uninstall the app, or (o
 
 ## 6. Updating the app
 
-If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.4.1`). Then open the app twice on each device: once to download the new version, and once to use it.
+If you change any file, bump `CACHE` at the top of `sw.js` (e.g. `qist-v3.5.1`). Then open the app twice on each device: once to download the new version, and once to use it.
 
 ---
 
 ## Unlocking and backup
 
-- **Set up** with one tap and your Face ID, fingerprint or device PIN. That makes a *passkey*, and turns on the encrypted backup. Qist locks when you close it or leave it for 5 minutes, and unlocks offline.
+- **Try it first.** Anyone can open Qist and start filling in a budget. Once they've saved their first entry (planned income, a transaction, a bill and so on) it asks them to sign up to carry on, and keeps what they entered. *Log in* is on Home and in Settings from the start.
+- **Sign up** with one tap and your Face ID, fingerprint or device PIN. That makes a *passkey*, and turns on the encrypted backup. Qist locks when you close it or leave it for 5 minutes, and unlocks offline.
 - **Recovery code.** You're shown a 25-character code once at setup, and it's always in Settings. It is the sync code: it encrypts the backup, and also joins other devices.
-- **New device, same Apple, Google or password manager account:** tap *I already use Qist*, then *Use my passkey*. The passkey opens the backup by itself.
+- **New device, same Apple, Google or password manager account:** tap *Log in*, then *Use my passkey*. The passkey opens the backup by itself.
 - **Different kind of phone, or lost passkey:** use the recovery code. Without the passkey and the code, nobody can open the backup.
 - **Emailed code (fallback).** It gets you past the lock, but can't open a backup on a new device, because the server can't read it. Add the email under *Settings → Your account*.
 - **Existing budgets are kept.** The first account set up on a device takes over the budget already saved there. Another account on the same device gets its own.

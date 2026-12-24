@@ -164,10 +164,11 @@ export async function create(url, code) {
   url = cleanUrl(url); await ping(url);
   const k = await deriveKeys(code);
   cfg = { url, code: fmtCode(code), seq: 0, last: 0, deviceId: b64u(crypto.getRandomValues(new Uint8Array(9))) };
-  keys = k; saveCfg(); LS.set('lastUrl', url);
-  const all = await DB.dumpAll(); outbox = {};
-  for (const s of DB.STORES) for (const v of all[s]) outbox[`${s}|${DB.keyOf(s, v)}`] = 1;
-  saveOutbox();
+  keys = k; outbox = {};
+  const all = await DB.dumpAll();
+  for (const s of DB.STORES) for (const v of all[s]) outbox[`${s}|${DB.keyOf(s, v)}`] ||= 1;
+  // The list to upload is saved first: if the app closes here, the backup starts again rather than looking finished.
+  saveOutbox(); saveCfg(); LS.set('lastUrl', url);
   return syncNow();
 }
 
