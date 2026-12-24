@@ -31,7 +31,7 @@ new_sqlite_classes = ["Accounts"]
 [vars]
 # Which ways to sign in are switched on: "google,email", just one of them, or "off".
 # Anything but "off" locks the app until people sign in.
-SIGN_IN = "google,email"
+SIGN_IN = "off"
 APP_URLS = "https://aethlaecoclean.github.io/amanah-budget/"
 
 [triggers]
